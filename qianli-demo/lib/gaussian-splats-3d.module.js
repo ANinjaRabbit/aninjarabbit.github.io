@@ -170,7 +170,10 @@ const fetchWithProgress = function(path, onProgress, saveChunks = true, headers)
             const reader = data.body.getReader();
             let bytesDownloaded = 0;
             let _fileSize = data.headers.get('Content-Length');
-            let fileSize = _fileSize ? parseInt(_fileSize) : undefined;
+            // Fetch transparently decompresses the body while Content-Length is
+            // the compressed size. Unknown length selects the safe buffered path.
+            const contentEncoding = data.headers.get('Content-Encoding');
+            let fileSize = !contentEncoding && _fileSize ? parseInt(_fileSize) : undefined;
 
             const chunks = [];
 
