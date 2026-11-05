@@ -1,0 +1,43 @@
+{
+  "reference_z": 1,
+  "landscape_splats": 1452153,
+  "boat_splats": 345570,
+  "bounds": {
+    "x": [
+      -0.65,
+      0.65
+    ],
+    "z": [
+      -0.024,
+      0.024
+    ]
+  },
+  "camera_fov": 60,
+  "source_size": [
+    6400,
+    2000
+  ],
+  "native_render": [
+    1920,
+    600
+  ],
+  "move_speed": 0.12,
+  "mixed_sx": 0.0019245008972987524,
+  "fy": 519.6152422706632,
+  "cx": 959.5,
+  "cy": 299.5,
+  "default_projection": "perspective",
+  "yaw_limit": 0.25,
+  "pitch_limits": [
+    -0.48,
+    0.16
+  ],
+  "layer_counts": [
+    253516,
+    236973,
+    226517,
+    234178,
+    166034,
+    334935
+  ]
+}
