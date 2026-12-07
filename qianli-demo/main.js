@@ -1,80 +1,742 @@
-import * as THREE from 'three';
-import * as GS from '@mkkellogg/gaussian-splats-3d';
-import {installMixedCamera} from './mixed-camera.js';
+import { makeRiverAudio } from './river-scene.js';
+import { addCreeks, creekMouths } from './creek.js';
+import { addPaintedLandmarks } from './landmarks.js';
+import * as THREE from './three.module.js';
 
-const $=id=>document.getElementById(id);
-const state={ready:false,x:0,z:0,yaw:0,pitch:0,fps:0,frames:0,mouseLocked:false};
-try{const pose=JSON.parse(new URLSearchParams(location.search).get('pose'));if(Array.isArray(pose)&&pose.length===4&&pose.every(Number.isFinite)){[state.x,state.z,state.yaw,state.pitch]=pose;}}catch{}
-window.demoState=state;
-const cfg=await fetch('./scene.json').then(r=>{if(!r.ok)throw Error('场景配置加载失败');return r.json();});
-const camera=new THREE.PerspectiveCamera(cfg.camera_fov,innerWidth/innerHeight,.0002,100);
-window.demoCamera=camera;
-const renderer=new THREE.WebGLRenderer({antialias:false,alpha:false});
-const qualityViewers=[];
-renderer.setClearColor(0x746c4c);
-function resize(){const ratio=Math.min(devicePixelRatio,1.5)*Number($('quality').value);renderer.setPixelRatio(ratio);renderer.setSize(innerWidth,innerHeight);for(const v of qualityViewers){v.devicePixelRatio=ratio;if(v.splatMesh)v.splatMesh.devicePixelRatio=ratio;}camera.aspect=innerWidth/innerHeight;camera.fov=Number($('fov').value);camera.updateProjectionMatrix();$('quality').title=`实际渲染 ${renderer.domElement.width} × ${renderer.domElement.height}`;if($('renderSize'))$('renderSize').value=`${renderer.domElement.width} × ${renderer.domElement.height}`;}
-resize();$('stage').appendChild(renderer.domElement);addEventListener('resize',resize);$('quality').onchange=resize;
-const skyScene=new THREE.Scene();
-const texture=await new THREE.TextureLoader().loadAsync('./sky_texture.jpg');texture.colorSpace=THREE.SRGBColorSpace;
-// World-fixed canvas, separate from the reconstructed mountain geometry.
-const canvasGeometry=new THREE.PlaneGeometry(14,10,96,1);
-const canvasPositions=canvasGeometry.attributes.position;
-for(let i=0;i<canvasPositions.count;i++){const x=canvasPositions.getX(i);canvasPositions.setZ(i,-2.6-.025*x*x);}
-canvasGeometry.computeVertexNormals();
-const sky=new THREE.Mesh(canvasGeometry,new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide,depthWrite:false}));sky.renderOrder=-100;skyScene.add(sky);
-window.demoBackground=sky;
-const options={renderer,camera,rootElement:$('stage'),useBuiltInControls:false,selfDrivenMode:false,sharedMemoryForWorkers:false,enableSIMDInSort:false,gpuAcceleratedSort:false,integerBasedSort:false,dynamicScene:true,enableOptionalEffects:true,splatRenderMode:GS.SplatRenderMode.ThreeD,sceneRevealMode:GS.SceneRevealMode.Instant};
-const viewer=new GS.Viewer({...options,threeScene:skyScene});window.demoViewer=viewer;
-let boatViewer,boat;
-try{
- const scenes=Array.from({length:4},(_,i)=>({path:`./layer${i}.splat`,splatAlphaRemovalThreshold:1}));
- await viewer.addSplatScenes(scenes,false,p=>{$('status').textContent=`正在载入山水… ${Math.min(100,Math.round(p||0))}%`;});
- const setMixed=installMixedCamera(viewer,cfg.reference_z);setMixed(false);$('projection').onchange=()=>setMixed($('projection').value==='mixed');
- $('status').textContent='山水已就绪，正在载入小舟…';
- boatViewer=new GS.Viewer(options);await boatViewer.addSplatScene('./boat.splat', {showLoadingUI:false});window.boatViewer=boatViewer;boat=boatViewer.getSplatScene(0);qualityViewers.push(viewer,boatViewer);resize();state.ready=true;
-}catch(e){$('status').textContent='载入失败：'+e.message;$('hint').textContent='请使用HTTP服务打开本页，并检查场景文件是否完整';throw e;}
+import { createSkiff } from './skiff.js';
+import { addAtmosphereToMaterial, currentSpeed, flowingWater, makeReflection, setWaterReflection, setupAtmosphere } from './atmosphere.js';
 
-const keys=new Set(),controlKeys=new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright']);
-addEventListener('keydown',e=>{if(e.key==='Escape'){keys.clear();if(document.pointerLockElement)document.exitPointerLock();return;}if(['INPUT','SELECT','TEXTAREA','BUTTON'].includes(e.target.tagName)||$('originalDialog').open)return;const k=e.key.toLowerCase();if(controlKeys.has(k)){e.preventDefault();keys.add(k);}});
-addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',()=>keys.clear());
-const canvas=renderer.domElement;
-function setHint(){const touch=matchMedia('(pointer:coarse)').matches;$('hint').textContent=state.mouseLocked?'WASD 航行 · 鼠标转头 · Esc 释放鼠标':touch?'拖动画面转头 · 设置中可切换视角':'点击画面进入游览 · WASD 航行 · 鼠标 / 方向键转头';}
-canvas.addEventListener('click',async()=>{if(!state.ready||document.pointerLockElement===canvas)return;try{await canvas.requestPointerLock();}catch{ $('hint').textContent='可拖动画面或使用方向键转头；再次点击可重试鼠标锁定';}});
-document.addEventListener('pointerlockchange',()=>{state.mouseLocked=document.pointerLockElement===canvas;if(!state.mouseLocked)keys.clear();setHint();});
-document.addEventListener('pointerlockerror',()=>{$('hint').textContent='鼠标锁定未开启，可拖动画面或使用方向键转头';});
-function look(dx,dy){const s=Number($('sensitivity').value)*.0015;state.yaw=THREE.MathUtils.clamp(state.yaw+dx*s,-cfg.yaw_limit,cfg.yaw_limit);state.pitch=THREE.MathUtils.clamp(state.pitch-dy*s,...cfg.pitch_limits);}
-document.addEventListener('mousemove',e=>{if(state.mouseLocked)look(e.movementX,e.movementY);});
-let drag=null;
-canvas.addEventListener('pointerdown',e=>{if(!state.mouseLocked)drag={x:e.clientX,y:e.clientY};});
-canvas.addEventListener('pointermove',e=>{if(drag&&!state.mouseLocked){look(e.clientX-drag.x,e.clientY-drag.y);drag={x:e.clientX,y:e.clientY};}});
-addEventListener('pointerup',()=>drag=null);
-function panel(open){if(open&&state.mouseLocked)document.exitPointerLock();$('panel').hidden=!open;$('settings').setAttribute('aria-expanded',String(open));keys.clear();}
-$('settings').onclick=()=>panel($('panel').hidden);$('closeSettings').onclick=()=>panel(false);
-$('original').onclick=()=>{if(state.mouseLocked)document.exitPointerLock();keys.clear();$('originalDialog').showModal();};$('closeOriginal').onclick=()=>$('originalDialog').close();
-$('fov').oninput=()=>{$('fovValue').value=$('fov').value+'°';resize();};
-for(const [id,out] of [['distance','distanceValue'],['depthScale','depthValue']])$(id).oninput=()=>$(out).value=Number($(id).value).toFixed(2);
-$('reset').onclick=()=>{state.x=state.z=state.yaw=state.pitch=0;$('fov').value=cfg.camera_fov;$('fov').oninput();$('distance').value=$('depthScale').value=1;$('distance').oninput();$('depthScale').oninput();};
-$('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{$('hint').textContent='浏览器未开启全屏，可以继续游览';}};
-let last=performance.now(),measure=last,frames=0;
-const direction=new THREE.Vector3();
-function frame(now){
- requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.05);last=now;
- function move(v,dir,bounds,speed){if($('freeMovement').checked)return v+dir*speed*dt;const remaining=dir>0?bounds[1]-v:v-bounds[0];return THREE.MathUtils.clamp(v+dir*speed*dt*Math.max(0,Math.min(1,remaining/.04)),...bounds);}
- state.x=move(state.x,(keys.has('d')?1:0)-(keys.has('a')?1:0),cfg.bounds.x,cfg.move_speed);
- state.z=move(state.z,(keys.has('s')?1:0)-(keys.has('w')?1:0),cfg.bounds.z,$('freeMovement').checked?cfg.move_speed:.02);
- state.yaw=THREE.MathUtils.clamp(state.yaw+((keys.has('arrowright')?1:0)-(keys.has('arrowleft')?1:0))*dt*.45,-cfg.yaw_limit,cfg.yaw_limit);
- state.pitch=THREE.MathUtils.clamp(state.pitch+((keys.has('arrowup')?1:0)-(keys.has('arrowdown')?1:0))*dt*.4,...cfg.pitch_limits);
- camera.position.set(state.x,0,state.z);direction.set(Math.sin(state.yaw)*Math.cos(state.pitch),Math.sin(state.pitch),-Math.cos(state.yaw)*Math.cos(state.pitch));camera.lookAt(camera.position.clone().add(direction));camera.updateMatrixWorld();
- // Vessel translation follows navigation; its world orientation never follows the head.
- boat.position.set(state.x,0,state.z);boat.visible=$('boat').checked;boat.scale.setScalar(1);boat.updateMatrixWorld();
- const depthScale=Number($('depthScale').value),distance=Number($('distance').value);
- let anyLayer=false;
- for(let i=0;i<4;i++){
-  const layer=viewer.getSplatScene(i),show=$('layer'+i).checked;anyLayer ||= show;
-  layer.visible=show;layer.scale.set(1,depthScale,depthScale);layer.position.z=-(distance-1)*.25;layer.updateMatrixWorld();
- }
- viewer.update();if(anyLayer)viewer.render();else renderer.render(skyScene,camera);renderer.autoClear=false;boatViewer.update();boatViewer.render();renderer.autoClear=true;
- frames++;state.frames++;
- if(now-measure>1000){state.fps=frames*1000/(now-measure);const edge=Math.abs(state.x)>.62||Math.abs(state.z)>.022;$('status').textContent=`${Math.round(state.fps)} FPS · ${$('freeMovement').checked?`自由移动 · X ${state.x.toFixed(2)} / Z ${state.z.toFixed(2)}`:edge?'已接近河域边界':'局部画段 · 舟行'}`;frames=0;measure=now;}
+const element = id => document.getElementById(id);
+const stage = element('stage');
+const state = {ready:false, x:0, z:0, yaw:0, pitch:0, frames:0, chunks:0, mouseLocked:false, chase:false};
+window.demoState = state;
+const keys = new Set();
+const touchDrive=new THREE.Vector2();
+const prefersTouch=matchMedia('(pointer: coarse)');
+const storageKey='qianli-voyage-preferences';
+const preferenceIds=['fov','quality','reflection','boat','sensitivity','sail-speed','reduced-motion','invert-look','volume'];
+const inputKeys = new Set(['KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','ShiftLeft','ShiftRight']);
+const stops = ['西端','西段','主峰','中东段','东段','东端'];
+const landmarks=[
+  {x:-9.88,radius:.39,label:'西端 · 卷尾题跋'},
+  {x:-4.89,radius:.51,label:'西湾 · 溪水入江'},
+  {x:-2.38,radius:.66,label:'主峰 · 栈桥与飞瀑'},
+  {x:3.82,radius:.63,label:'中段 · 瀑布峡口'},
+  {x:5.10,radius:.58,label:'东段 · 江上廊桥'},
+  {x:7.68,radius:.63,label:'东湾 · 隔江远望'},
+  {x:10.20,radius:.38,label:'东端 · 卷首御题'}
+];
+const inscriptionStorage='qianli-voyage-inscriptions';
+const limit = THREE.MathUtils.clamp;
+const textureLoader = new THREE.TextureLoader();
+const meshes = new Map();
+const materials = new Map();
+const repairMeshes = new Set();
+const inkMeshes = new Set();
+let config, renderer, camera, scene, vessel;
+let mixedView=false;
+let loadingCount = 0;
+let batchFailure = false;
+const foregroundWater = new Map();
+const horizontalRiver = new Map();
+let waterGrain, pigmentTexture, updateAtmosphere, renderReflection, splash, updateCreek;
+const riverAudio=makeRiverAudio();
+window.voyageAudio=riverAudio;
+const velocity=new THREE.Vector2();
+let strokePhase=0;
+let voyageStart=null;
+
+
+async function read(url, type) {
+  const response = await fetch(url, {cache:'no-cache'});
+  if (!response.ok) throw new Error(`载入失败 (${response.status}) · ${url}`);
+  return response[type]();
 }
-setHint();requestAnimationFrame(frame);
+
+function materialFor(key, role) {
+  const cache = `${key}:${role}`;
+  if (materials.has(cache)) return materials.get(cache);
+  const task = textureLoader.loadAsync(`assets/${config.textures[key].file}`).then(texture => {
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
+    const ink = role === 'ink';
+    const material=new THREE.MeshBasicMaterial({map:texture, side:THREE.DoubleSide, transparent:ink, alphaTest:ink ? .035 : 0, depthWrite:!ink});
+    if (config.final_voyage) installScrollMaterial(material, role, config.textures[key].crop);
+    else if (mixedView) installReferenceProjection(material);
+    else if (!config.ground_river && (role==='terrain'||role==='repair')) installWaterShading(material);
+    return material;
+  }).catch(error => {
+    materials.delete(cache);
+    throw error;
+  });
+  materials.set(cache,task);
+  return task;
+}
+
+function installScrollMaterial(material, role, crop) {
+  if (role === 'channel') {
+    // A soft alpha feather over the base plane exposes the painted river interior.
+    material.transparent = true;
+    material.depthWrite = false;
+  }
+  material.customProgramCacheKey = () => role;
+  material.onBeforeCompile = shader => {
+    shader.uniforms.pigment = {value: pigmentTexture};
+    shader.uniforms.paintCrop = {value: new THREE.Vector2(...(crop ?? [0,1]))};
+    shader.vertexShader = 'attribute float waterBlend; varying float vBlend; varying vec3 vWorld;\n' + shader.vertexShader.replace(
+      '#include <begin_vertex>', '#include <begin_vertex>\nvBlend = waterBlend; vWorld = (modelMatrix * vec4(position, 1.0)).xyz;');
+    shader.fragmentShader = 'uniform sampler2D pigment; uniform vec2 paintCrop; varying float vBlend;\n' + shader.fragmentShader.replace(
+      '#include <map_fragment>', `#include <map_fragment>
+      ${role === 'channel' ? 'diffuseColor.a *= vBlend;' : ''}
+      ${role === 'terrain' || role === 'rock' ? `
+        vec2 guideUv = vec2(paintCrop.x + vMapUv.x * paintCrop.y, vMapUv.y);
+        vec3 p = vWorld;
+        float fleck = sin(dot(p, vec3(139.0, 102.0, 67.0)) + sin(p.z*113.0))
+                    * sin(dot(p, vec3(87.0, -134.0, 122.0)));
+        float vein = sin(dot(p, vec3(35.0, -43.0, 58.0)) + 2.3*sin(p.x*29.0+p.z*15.0));
+        float slope = dot(normalize(cross(dFdx(p), dFdy(p))), normalize(vec3(-.38, .75, .46)));
+        float strata = sin(dot(p,vec3(57.,-91.,69.))+2.3*sin(p.z*32.+p.x*19.));
+        vec3 stone = texture2D(pigment, guideUv).rgb;
+        vec3 seam = mix(vec3(.106,.156,.152),vec3(.40,.285,.135),smoothstep(-.6,.75,strata));
+        stone=mix(stone,seam,.15+.07*max(0.,vein))*(.96+.11*vein+.067*fleck+.14*abs(slope));
+        float easternToe=smoothstep(6.86,6.99,p.x)*(1.-smoothstep(7.26,7.34,p.x));
+        easternToe*=smoothstep(-.216,-.179,p.y)*(1.-smoothstep(-.055,.105,p.y));
+        easternToe*=smoothstep(-1.18,-.94,p.z);
+        float restored=max(vBlend,easternToe*(.52+.11*strata));
+        diffuseColor.rgb = mix(diffuseColor.rgb, stone, ${role === 'rock' ? '1.0' : 'restored'});
+        float shore = 1.-smoothstep(.003,.052,p.y+.212);
+        diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.66,.77,.74),shore*.45);
+      ` : ''}
+      `);
+    addAtmosphereToMaterial(shader, role);
+  };
+}
+
+function installReferenceProjection(material) {
+  material.onBeforeCompile=shader=>{
+    shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',
+      '#include <project_vertex>\ngl_Position.x = projectionMatrix[0][0] * mvPosition.x * gl_Position.w;');
+  };
+}
+
+function installWaterShading(material) {
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.waterGrain={value:waterGrain};
+    shader.uniforms.waterTint={value:new THREE.Color(0x626647)};
+    shader.vertexShader='attribute float waterBlend; varying float vWaterBlend; varying vec2 vWaterWorld;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>', '#include <begin_vertex>\nvWaterBlend = waterBlend;\nvWaterWorld = (modelMatrix * vec4(position, 1.0)).xz;');
+    shader.fragmentShader='uniform sampler2D waterGrain; uniform vec3 waterTint; varying float vWaterBlend; varying vec2 vWaterWorld;\n'+shader.fragmentShader.replace(
+      '#include <map_fragment>', `#include <map_fragment>
+      if (vWaterBlend > 0.0) {
+        vec3 pigment = texture2D(map, vMapUv, 6.5).rgb;
+        float grain = texture2D(waterGrain, vWaterWorld * vec2(0.71, 0.42)).r - 0.5;
+        vec3 flatWater = mix(waterTint, pigment, 0.19) * (1.0 + 0.35 * grain);
+        diffuseColor.rgb = mix(diffuseColor.rgb, flatWater, smoothstep(0.008, 0.24, vWaterBlend));
+      }`);
+  };
+}
+
+function triangles(quads, vertexCount) {
+  const out = vertexCount <= 65536 ? new Uint16Array(quads.length*1.5) : new Uint32Array(quads.length*1.5);
+  for (let i=0,j=0;i<quads.length;i+=4,j+=6) {
+    out[j]=quads[i]; out[j+1]=quads[i+1]; out[j+2]=quads[i+2];
+    out[j+3]=quads[i]; out[j+4]=quads[i+2]; out[j+5]=quads[i+3];
+  }
+  return new THREE.BufferAttribute(out,1);
+}
+
+function decodeBatch(data,batch,material) {
+  const qpos=new Uint16Array(data,batch.bytes,3*batch.count);
+  const quv=new Uint16Array(data,batch.bytes+6*batch.count,2*batch.count);
+  const quads=new Uint32Array(data,batch.index,4*batch.quads);
+  const position=new Float32Array(qpos.length);
+  const uv=new Float32Array(quv.length);
+  const [offset,span]=batch.texture_crop ?? [0,1];
+  for (let i=0;i<qpos.length;i+=3) {
+    position[i]=batch.min[0]+qpos[i]*batch.span[0]/65535;
+    position[i+1]=batch.min[1]+qpos[i+1]*batch.span[1]/65535;
+    position[i+2]=batch.min[2]+qpos[i+2]*batch.span[2]/65535;
+  }
+  for (let i=0;i<quv.length;i+=2) {
+    uv[i]=(quv[i]/65535-offset)/span;
+    uv[i+1]=quv[i+1]/65535;
+  }
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.BufferAttribute(position,3));
+  geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+  const level=batch.water===undefined ? new Uint8Array(batch.count) : new Uint8Array(data,batch.water,batch.count);
+  geometry.setAttribute('waterBlend',new THREE.BufferAttribute(level,1,true));
+  geometry.setIndex(triangles(quads,batch.count));
+  const mesh=new THREE.Mesh(geometry,material);
+  if (batch.role==='terrain' || batch.role==='rock') {
+    const heightScale=1.25;
+    mesh.scale.y=heightScale;
+    mesh.position.y=config.ground_river.level*(1-heightScale);
+  }
+  if (batch.role==='channel') mesh.layers.set(2);
+  if (batch.role==='silk' && !mixedView) mesh.visible=false;
+  if (batch.role==='support' && mixedView) mesh.visible=false;
+  if (batch.role==='repair') { repairMeshes.add(mesh); mesh.visible=element('repairs').checked; }
+  if (batch.role==='ink') { inkMeshes.add(mesh); mesh.visible=element('ink').checked; }
+  return mesh;
+}
+
+function requestChunk(chunk) {
+  if (meshes.has(chunk)) return meshes.get(chunk).promise;
+  const entry={group:null,promise:null,lastUse:performance.now()};
+  loadingCount++;
+  const assets=Promise.all(chunk.batches.map(batch=>materialFor(batch.texture,batch.role)));
+  const buffer=(async()=>{
+    const response=await fetch(`assets/${chunk.file}`);
+    if (!response.ok) throw new Error(`画段载入失败 · ${chunk.file}`);
+    const payload=await response.arrayBuffer();
+    const signature=new Uint8Array(payload,0,Math.min(2,payload.byteLength));
+    // Some static hosts use Content-Encoding and the browser already
+    // unwraps the gzip. Decode at most once in either configuration.
+    if(signature[0]!==0x1f || signature[1]!==0x8b)return payload;
+    const stream=new Blob([payload]).stream().pipeThrough(new DecompressionStream('gzip'));
+    return new Response(stream).arrayBuffer();
+  })();
+  entry.promise=Promise.all([buffer,assets]).then(([data,loaded])=>{
+    entry.group=new THREE.Group();
+    entry.group.name=chunk.file;
+    chunk.batches.forEach((batch,i)=>entry.group.add(decodeBatch(data,batch,loaded[i])));
+    entry.group.traverse(object=>{
+      object.updateMatrix();
+      object.matrixAutoUpdate=false;
+    });
+    scene.add(entry.group);
+    state.chunks++;
+    return entry.group;
+  }).catch(error=>{
+    meshes.delete(chunk);
+    throw error;
+  }).finally(()=>loadingCount--);
+  meshes.set(chunk,entry);
+  return entry.promise;
+}
+
+const distance = chunk => Math.max(chunk.x[0]-state.x,state.x-chunk.x[1],0);
+
+function streamNearby() {
+  const now=performance.now();
+  for (const [chunk,entry] of meshes) {
+    const near=distance(chunk)<4.4;
+    if (near) entry.lastUse=now;
+    if (!entry.group) continue;
+    entry.group.visible=near;
+    if (!near && now-entry.lastUse>9000) {
+      entry.group.children.forEach(mesh=>{
+        mesh.geometry.dispose();
+        repairMeshes.delete(mesh);
+        inkMeshes.delete(mesh);
+      });
+      entry.group.removeFromParent();
+      meshes.delete(chunk);
+      state.chunks--;
+    }
+  }
+  if (loadingCount>=2 || batchFailure) return;
+  const next=config.chunks.filter(chunk=>distance(chunk)<3.4&&!meshes.has(chunk)).sort((a,b)=>distance(a)-distance(b));
+  if (next[0]) requestChunk(next[0]).catch(error=>{
+    batchFailure=true;
+    element('status').textContent=`${error.message}，点击航线重试`;
+  });
+  for (const tile of config.foreground_water) {
+    const near=distance(tile)<2.4;
+    const found=foregroundWater.get(tile);
+    if (found) { if (found.mesh) found.mesh.visible=near; continue; }
+    if (near) loadWater(tile);
+  }
+  for (const tile of config.ground_river?.tiles ?? []) {
+    const near=distance(tile)<4.2;
+    const found=horizontalRiver.get(tile);
+    if (found) { if (found.mesh) found.mesh.visible=near; continue; }
+    if (near) loadGroundRiver(tile);
+  }
+}
+
+async function loadBoat() {
+  const boat = createSkiff();
+  scene.add(boat);
+  return boat;
+}
+
+function loadWater(tile) {
+  if (foregroundWater.has(tile)) return foregroundWater.get(tile).promise;
+  const item={mesh:null,promise:null};
+  item.promise=textureLoader.loadAsync(`assets/${tile.file}`).then(texture=>{
+    texture.colorSpace=THREE.SRGBColorSpace;
+    texture.wrapT=THREE.MirroredRepeatWrapping;
+    texture.repeat.y=3.7;
+    const left=tile.x[0],right=tile.x[1];
+    const geometry=new THREE.PlaneGeometry(right-left,.99);
+    let waterCanvas=geometry;
+    const template=config.template_camera;
+    if (template) {
+      geometry.dispose();
+      waterCanvas=new THREE.PlaneGeometry(right-left,.9-template.river_edge);
+    }
+    const material=new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide});
+    if (mixedView) installReferenceProjection(material);
+    const mesh=new THREE.Mesh(waterCanvas,material);
+    mesh.rotation.x=-Math.PI/2;
+    mesh.position.set((left+right)/2,template ? template.water_level-.001 : -.2235,
+      template ? (template.river_edge+.9)/2-.008 : .345);
+    item.mesh=mesh;
+    scene.add(mesh);
+  }).catch(()=>{foregroundWater.delete(tile);});
+  foregroundWater.set(tile,item);
+  return item.promise;
+}
+
+function loadGroundRiver(tile) {
+  if (horizontalRiver.has(tile)) return horizontalRiver.get(tile).promise;
+  const item={mesh:null,promise:null};
+  item.promise=textureLoader.loadAsync(`assets/${tile.file}`).then(texture=>{
+    texture.colorSpace=THREE.SRGBColorSpace;
+    texture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),8);
+    const {far,near,level}=config.ground_river;
+    const [left,right]=tile.x;
+    const material=new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide});
+    if (config.final_voyage) flowingWater(material);
+    else if (mixedView) installReferenceProjection(material);
+    const mesh=new THREE.Mesh(new THREE.PlaneGeometry(right-left,near-far),material);
+    mesh.rotation.x=-Math.PI/2;
+    mesh.position.set((left+right)/2,level-.002,(near+far)/2);
+    mesh.name='右段水平江面';
+    mesh.layers.set(2);
+    item.mesh=mesh;
+    scene.add(mesh);
+  }).catch(error=>{
+    horizontalRiver.delete(tile);
+    throw error;
+  });
+  horizontalRiver.set(tile,item);
+  return item.promise;
+}
+
+function applyPreferences(resizeView=true) {
+  if(resizeView)resize();
+  element('sensitivity-label').value=`${Number(element('sensitivity').value).toFixed(1)}×`;
+  element('speed-label').value=`${Number(element('sail-speed').value).toFixed(1)}×`;
+  element('volume-label').value=`${element('volume').value}%`;
+  setWaterReflection(element('reflection').checked);
+  riverAudio.setVolume(Number(element('volume').value)/100);
+}
+
+function savePreferences() {
+  const values=Object.fromEntries(preferenceIds.map(id=>{
+    const input=element(id);
+    return [id,input.type==='checkbox'?input.checked:input.value];
+  }));
+  try { localStorage.setItem(storageKey,JSON.stringify(values)); } catch { /* Storage may be disabled. */ }
+}
+
+function loadPreferences(defaultsOnly=false) {
+  const values={fov:String(config.fov),quality:prefersTouch.matches?'0.85':'1',reflection:!prefersTouch.matches,
+    boat:true,sensitivity:'1','sail-speed':'1','reduced-motion':matchMedia('(prefers-reduced-motion: reduce)').matches,
+    'invert-look':false,volume:'85'};
+  if(!defaultsOnly){
+    try { Object.assign(values,JSON.parse(localStorage.getItem(storageKey)||'{}')); } catch { /* Recover defaults. */ }
+  }
+  for(const id of preferenceIds){
+    const input=element(id);
+    if(input.type==='checkbox') input.checked=Boolean(values[id]);
+    else if(input.type==='select-one'){
+      if(Array.from(input.options).some(option=>option.value===values[id]))input.value=values[id];
+    }else if(Number.isFinite(Number(values[id]))) input.value=values[id];
+  }
+  applyPreferences();
+}
+
+function resize() {
+  const factor=Number(element('quality').value);
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.7)*factor);
+  renderer.setSize(innerWidth,innerHeight);
+  camera.aspect=innerWidth/innerHeight;
+  const requested=Number(element('fov').value);
+  const portraitFit=Math.max(1,.69/camera.aspect);
+  camera.fov=Math.min(105,THREE.MathUtils.radToDeg(2*Math.atan(portraitFit*Math.tan(THREE.MathUtils.degToRad(requested)/2))));
+  camera.updateProjectionMatrix();
+  element('fov-label').value=`${requested}°`;
+  element('render-size').value=`${renderer.domElement.width}×${renderer.domElement.height}`;
+}
+
+function go(x,resetLook=false) {
+  velocity.set(0,0);
+  state.x=limit(x,...config.bounds);
+  batchFailure=false;
+  if (resetLook) { state.yaw=0; state.pitch=0; state.z=mixedView ? 0 : .025; }
+  streamNearby();
+}
+
+function turn(x,y) {
+  const rate=.0022*Number(element('sensitivity').value);
+  state.yaw=limit(state.yaw+x*rate,-.85,.85);
+  state.pitch=limit(state.pitch-y*rate*(element('invert-look').checked?-1:1),-.70,.42);
+}
+
+function attachControls() {
+  const canvas=renderer.domElement;
+  const help=element('help');
+  addEventListener('resize',resize);
+  for(const id of preferenceIds) element(id).addEventListener('input',()=>{
+    applyPreferences(id==='quality' || id==='fov');
+    savePreferences();
+  });
+  element('defaults').onclick=()=>{loadPreferences(true);savePreferences();};
+  const routeButton=element('mobile-route');
+  const chart=document.querySelector('.voyage');
+  const showRoute=expanded=>{
+    chart.classList.toggle('route-open',expanded);
+    routeButton.setAttribute('aria-expanded',String(expanded));
+  };
+  routeButton.onclick=()=>showRoute(routeButton.getAttribute('aria-expanded')==='false');
+  const joystick=element('joystick');
+  const thumb=joystick.querySelector('i');
+  let joystickPointer=null;
+  const moveJoystick=e=>{
+    if(e.pointerId!==joystickPointer)return;
+    const rect=joystick.getBoundingClientRect();
+    const dx=e.clientX-rect.left-rect.width/2;
+    const dy=e.clientY-rect.top-rect.height/2;
+    const radius=rect.width*.32;
+    const distance=Math.hypot(dx,dy);
+    const scale=Math.min(1,radius/Math.max(distance,1));
+    thumb.style.transform=`translate(${dx*scale}px,${dy*scale}px)`;
+    if(distance<5)touchDrive.set(0,0);
+    else touchDrive.set(dx*scale/radius,dy*scale/radius);
+  };
+  joystick.onpointerdown=e=>{
+    if(joystickPointer!==null)return;
+    joystickPointer=e.pointerId;
+    joystick.setPointerCapture(e.pointerId);
+    moveJoystick(e);
+  };
+  joystick.onpointermove=moveJoystick;
+  joystick.onlostpointercapture=()=>{
+    joystickPointer=null;
+    thumb.style.transform='';
+    touchDrive.set(0,0);
+  };
+  element('repairs').onchange=e=>repairMeshes.forEach(mesh=>mesh.visible=e.target.checked);
+  element('ink').onchange=e=>inkMeshes.forEach(mesh=>mesh.visible=e.target.checked);
+  if (config.ground_river && !config.final_voyage) {
+    const mode=element('view-mode');
+    mode.hidden=false;
+    mode.textContent=mixedView?'透视游览':'混合对比';
+    mode.onclick=()=>{
+      const url=new URL(location.href);
+      if (mixedView) url.searchParams.delete('view');
+      else url.searchParams.set('view','mixed');
+      url.searchParams.set('x',state.x.toFixed(5));
+      location.href=url;
+    };
+  }
+  const setSoundButtons=enabled=>{
+    for(const id of ['sound','settings-sound']){
+      element(id).setAttribute('aria-pressed',String(enabled));
+      element(id).textContent=enabled?'静音':'开启江声';
+    }
+  };
+  element('sound').onclick=element('settings-sound').onclick=async()=>setSoundButtons(await riverAudio.toggle());
+  for(const [id,action] of [['settings-film','voyage-film'],['settings-original','show-original']]){
+    element(id).onclick=()=>{
+      element('settings').close();
+      element(action).click();
+    };
+  }
+  element('voyage-film').onclick=async()=>{
+    if (voyageStart!==null) { stopVoyage(); return; }
+    if (document.pointerLockElement) document.exitPointerLock();
+    go(-2.48,true);
+    state.chase=false;
+    element('boat-camera').textContent='查看小舟';
+    state.z=.08;
+    state.pitch=.08;
+    voyageStart=performance.now()/1000;
+    document.body.classList.add('screening');
+    element('voyage-film').textContent='退出观景';
+    setSoundButtons(await riverAudio.toggle(true));
+  };
+  element('boat-camera').onclick=()=>{
+    state.chase=!state.chase;
+    element('boat-camera').textContent=state.chase?'回到船上':'查看小舟';
+    element('boat-camera').setAttribute('aria-pressed',String(state.chase));
+    canvas.focus();
+  };
+  element('reset').onclick=()=>{
+    go(config.initial_x,true);
+    element('settings').close();
+  };
+  if (config.template_camera) {
+    const reference=element('reference-view');
+    reference.hidden=false;
+    reference.onclick=()=>{
+      state.chase=false;
+      element('boat-camera').textContent='船上';
+      element('boat-camera').setAttribute('aria-pressed','false');
+      element('fov').value=config.fov;
+      resize();
+      go(state.x,true);
+      element('settings').close();
+      canvas.focus();
+    };
+  }
+  for (const name of ['settings','original']) {
+    element(`show-${name}`).onclick=()=>{
+      keys.clear();
+      if (document.pointerLockElement) document.exitPointerLock();
+      element(name).showModal();
+    };
+  }
+  document.querySelectorAll('[data-close]').forEach(button=>button.onclick=()=>element(button.dataset.close).close());
+  element('fullscreen').onclick=async()=>{
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch { help.textContent='当前浏览器无法开启全屏'; }
+  };
+  element('route').oninput=e=>go(THREE.MathUtils.lerp(...config.bounds,Number(e.target.value)));
+  config.stops.forEach((x,i)=>{
+    const button=document.createElement('button');
+    button.textContent=stops[i];
+    button.onclick=()=>{ go(x,true);showRoute(false);canvas.focus(); };
+    element('stops').append(button);
+  });
+  addEventListener('keydown',e=>{
+    if (e.code==='Escape' && voyageStart!==null) { stopVoyage(); return; }
+    if (e.code==='Escape' && document.pointerLockElement) { document.exitPointerLock(); return; }
+    if (!inputKeys.has(e.code) || e.target.closest?.('input, select, dialog')) return;
+    e.preventDefault();
+    keys.add(e.code);
+  });
+  addEventListener('keyup',e=>keys.delete(e.code));
+  addEventListener('blur',()=>{keys.clear();touchDrive.set(0,0);});
+  document.addEventListener('pointerlockchange',()=>{
+    state.mouseLocked=document.pointerLockElement===canvas;
+    keys.clear();
+    help.textContent=state.mouseLocked?'WASD 航行 · 移动鼠标转头 · Esc 释放鼠标':'点击画面转头 · WASD 航行 · Esc 释放鼠标';
+  });
+  document.addEventListener('mousemove',e=>{ if (state.mouseLocked) turn(e.movementX,e.movementY); });
+  canvas.tabIndex=0;
+  let drag=null;
+  canvas.addEventListener('pointerdown',e=>{
+    if(e.button!==0 || drag)return;
+    canvas.focus();
+    if(e.pointerType==='mouse' && canvas.requestPointerLock && !state.mouseLocked){
+      try { canvas.requestPointerLock()?.catch(()=>{}); } catch { /* Drag remains available. */ }
+    }
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY};
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove',e=>{
+    if(drag?.id!==e.pointerId || state.mouseLocked)return;
+    turn(e.clientX-drag.x,e.clientY-drag.y);
+    drag.x=e.clientX;
+    drag.y=e.clientY;
+  });
+  canvas.addEventListener('lostpointercapture',e=>{if(drag?.id===e.pointerId)drag=null;});
+
+}
+
+let last=0;
+let lastStatus=0;
+const direction=new THREE.Vector3();
+const look=new THREE.Vector3();
+const zBounds=[-.10,.17];
+function stopVoyage() {
+  voyageStart=null;
+  document.body.classList.remove('screening');
+  element('voyage-film').textContent='观景短片';
+}
+
+function revealOriginalInk(key) {
+  const entry=document.querySelector(`[data-inscription="${key}"]`);
+  if(!entry)return;
+  entry.hidden=false;
+  element('discovered-ink').hidden=false;
+  try {
+    const discovered=Array.from(document.querySelectorAll('[data-inscription]:not([hidden])'),
+      item=>item.dataset.inscription);
+    localStorage.setItem(inscriptionStorage,JSON.stringify(discovered));
+  } catch { /* Rediscovery still works when storage is unavailable. */ }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt=Math.min(last?(now-last)/1000:0,voyageStart===null ? .06 : .16);
+  last=now;
+  const key=(a,b)=>Number(keys.has(a))-Number(keys.has(b));
+  const time=now/1000;
+  const elapsed=voyageStart===null ? -1 : time-voyageStart;
+  const film=elapsed>=0;
+  const boost=keys.has('ShiftLeft')||keys.has('ShiftRight') ? 1.65 : 1;
+  const sailSpeed=Number(element('sail-speed').value);
+  const targetX=film ? (elapsed>5 && elapsed<56 ? .046 : 0) : limit(key('KeyD','KeyA')+touchDrive.x,-1,1)*.39*boost*sailSpeed;
+  const targetZ=film ? (elapsed>17 && elapsed<27 ? -.009 : elapsed>39 && elapsed<49 ? .009 : 0) : limit(key('KeyS','KeyW')+touchDrive.y,-1,1)*.17*sailSpeed;
+  const pulling=Math.hypot(targetX,targetZ)>.002;
+  const previousPhase=strokePhase;
+  strokePhase=pulling ? (strokePhase+dt*(film?.67:.89))%1 : 0;
+  const phase=strokePhase;
+  const drive=pulling ? .72+.56*Math.max(0,Math.sin(phase*Math.PI*2)) : 1;
+  const blend=1-Math.exp(-dt*(pulling?2.4:1.75));
+  velocity.x=THREE.MathUtils.lerp(velocity.x,targetX*drive,blend);
+  velocity.y=THREE.MathUtils.lerp(velocity.y,targetZ*drive,blend);
+  state.x=limit(state.x+velocity.x*dt,...config.bounds);
+  state.z=limit(state.z+velocity.y*dt,...zBounds);
+  if (film) {
+    const reveal=THREE.MathUtils.smoothstep(elapsed,35,53);
+    state.yaw=.06 + .51*reveal - .49*THREE.MathUtils.smoothstep(elapsed,56,64);
+    state.pitch=.045-.12*THREE.MathUtils.smoothstep(elapsed,9,20)+.10*THREE.MathUtils.smoothstep(elapsed,27,37);
+    state.chase=elapsed>=22 && elapsed<32;
+    if(elapsed>=67)stopVoyage();
+  } else {
+    state.yaw=limit(state.yaw+key('ArrowRight','ArrowLeft')*.62*dt,-.85,.85);
+    state.pitch=limit(state.pitch+key('ArrowUp','ArrowDown')*.46*dt,-.70,.42);
+  }
+  const motion=element('reduced-motion').checked?0:1;
+  const bob=Math.sin(time*2.3)*.0045;
+  camera.position.set(state.x-(state.chase ? .07 : 0),(state.chase ? .23 : -.092)+bob*motion,state.z+(state.chase ? .62 : 0));
+  const river=config.ground_river;
+  const pitch=state.pitch+(state.chase ? -.44 : .19)+motion*Math.sin(time*1.4)*.006;
+  direction.set(Math.sin(state.yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(state.yaw)*Math.cos(pitch));
+  camera.lookAt(look.copy(camera.position).add(direction));
+  const boatLevel=config.template_camera?.water_level ?? river?.level ?? -.224;
+  vessel.position.set(state.x,boatLevel+.035+bob,state.z);
+  vessel.rotation.x=Math.sin(time*1.5)*.024;
+  vessel.rotation.z=Math.sin(time*1.1)*.014;
+  if(pulling && previousPhase<.19 && phase>=.19){
+    const side=targetX<0 ? 1 : -1;
+    const surfaceX=state.x-Math.sign(targetX)*.11;
+    splash.position.set(surfaceX,boatLevel+.004,state.z+side*.132);
+    splash.userData.originX=surfaceX;
+    splash.userData.born=time;
+    if(element('boat').checked)riverAudio.stroke(side,Math.min(1,velocity.length()*2));
+  }
+  const age=time-splash.userData.born;
+  if(age<1) splash.position.x=splash.userData.originX+currentSpeed*age;
+  splash.scale.setScalar(.017+.106*Math.min(1,age));
+  splash.material.opacity=.5*Math.max(0,1-age);
+  splash.visible=age<1 && element('boat').checked;
+  let creekDistance=Infinity,creekX=0,creekZ=0;
+  for(const mouth of creekMouths){
+    const x=mouth.x-camera.position.x;
+    const z=mouth.y-camera.position.z;
+    const distance=Math.hypot(x,z);
+    if(distance<creekDistance){
+      creekDistance=distance;
+      creekX=x;
+      creekZ=z;
+    }
+  }
+  const creekPan=(creekX*Math.cos(state.yaw)+creekZ*Math.sin(state.yaw))/Math.max(.001,creekDistance);
+  riverAudio.update(Math.min(1,velocity.length()*2),state.x,time,creekDistance,creekPan);
+  vessel.visible=element('boat').checked;
+  updateAtmosphere(camera,state,now/1000,vessel.visible);
+  updateCreek(time);
+  renderReflection(camera,time);
+  renderer.render(scene,camera);
+  state.frames++;
+  if (now-lastStatus>160) {
+    lastStatus=now;
+    streamNearby();
+    const [min,max]=config.bounds;
+    if (document.activeElement!==element('route') || document.pointerLockElement) element('route').value=(state.x-min)/(max-min);
+    const nearest=config.stops.reduce((best,x,i,a)=>Math.abs(x-state.x)<Math.abs(a[best]-state.x)?i:best,0);
+    Array.from(element('stops').children).forEach((button,i)=>button.setAttribute('aria-current',i===nearest?'location':'false'));
+    const landmark=landmarks.find(point=>Math.abs(state.x-point.x)<point.radius);
+    const status=loadingCount?'正在载入相邻画段':landmark?.label ?? stops[nearest];
+    if(!batchFailure && element('status').textContent!==status)element('status').textContent=status;
+  }
+}
+
+async function start() {
+  config=await read('./scene.json','json');
+  const query=new URLSearchParams(location.search);
+  mixedView=Boolean(config.template_camera || (config.ground_river && query.get('view')==='mixed'));
+  state.projection=mixedView?'mixed':'perspective';
+  if (config.template_camera) {
+    document.title='千里江山 · 原画河道重建';
+    element('repairs').closest('label').hidden=true;
+    element('ink').closest('label').hidden=true;
+    window.demoTemplateCamera=config.template_camera;
+  } else if (!config.ground_river) {
+    waterGrain=await textureLoader.loadAsync('./assets/water_grain.png');
+    waterGrain.wrapS=waterGrain.wrapT=THREE.MirroredRepeatWrapping;
+  }
+  if (config.ground_river && mixedView) {
+    document.title='千里江山 · 混合相机对比';
+    element('boat').checked=false;
+  }
+  if (config.direct_depth) element('boat').checked=false;
+  const requestedX=query.get('x');
+  state.x=requestedX!==null&&Number.isFinite(Number(requestedX))?limit(Number(requestedX),...config.bounds):config.initial_x;
+  state.z=mixedView ? 0 : .025;
+  renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
+  renderer.outputColorSpace=THREE.SRGBColorSpace;
+  renderer.setClearColor(new THREE.Color(...config.sky));
+  renderer.domElement.setAttribute('aria-label','交互游览画面');
+  stage.appendChild(renderer.domElement);
+  renderer.domElement.addEventListener('webglcontextlost',event=>{
+    event.preventDefault();
+    element('loading-message').textContent='图形上下文中断，请重新载入';
+    element('loading').hidden=false;
+    element('progress').hidden=true;
+    element('retry').hidden=false;
+  });
+  scene=new THREE.Scene();
+  const level=config.ground_river.level;
+  updateCreek=addCreeks(scene,level);
+  addPaintedLandmarks(scene);
+  updateAtmosphere=setupAtmosphere(scene,config.sky,level,revealOriginalInk);
+  try {
+    const discovered=JSON.parse(localStorage.getItem(inscriptionStorage)||'[]');
+    if(Array.isArray(discovered)) discovered.filter(key=>['qianlong','caijing','puguang'].includes(key)).forEach(revealOriginalInk);
+  } catch { /* Invalid or unavailable storage leaves the archive empty. */ }
+  renderReflection=makeReflection(renderer,scene,level);
+  splash=new THREE.Mesh(new THREE.RingGeometry(.72,1,36),new THREE.MeshBasicMaterial({
+    color:0xd0d0ab,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide
+  }));
+  splash.rotation.x=-Math.PI/2;
+  splash.userData.born=-100;
+  splash.layers.set(2);
+  scene.add(splash);
+  scene.add(new THREE.HemisphereLight(0xffedd2,0x887761,2.1));
+  const sunlight = new THREE.DirectionalLight(0xffe3bb,1.4);
+  sunlight.position.set(-2,4,3);
+  scene.add(sunlight);
+  pigmentTexture = await textureLoader.loadAsync('./assets/side_pigment.jpg');
+  pigmentTexture.colorSpace = THREE.SRGBColorSpace;
+  for (const id of ['repairs','ink']) element(id).closest('label').hidden=true;
+  element('view-mode').remove();
+
+  camera=new THREE.PerspectiveCamera(60,1,.008,60);
+  camera.layers.enable(2);
+  window.demoCamera=camera;
+  window.demoRenderer=renderer;
+  loadPreferences();
+  const first=config.chunks.filter(chunk=>distance(chunk)<2.25);
+  const progress=element('progress');
+  progress.max=first.length+1;
+  progress.value=0;
+  const boat=loadBoat().then(result=>{ progress.value++; return result; });
+  const water=config.foreground_water.filter(tile=>distance(tile)<2.4).map(loadWater);
+  const ground=(config.ground_river?.tiles ?? []).filter(tile=>distance(tile)<3.4).map(loadGroundRiver);
+  await Promise.all(first.map(chunk=>requestChunk(chunk).then(()=>{progress.value++;})).concat(boat,water,ground));
+  vessel=await boat;
+  window.demoBoat=vessel;
+  attachControls();
+  state.ready=true;
+  element('loading').hidden=true;
+  requestAnimationFrame(frame);
+}
+
+element('retry').onclick=()=>location.reload();
+start().catch(error=>{
+  element('loading-message').textContent=`场景无法打开。${error.message}`;
+  element('progress').hidden=true;
+  element('retry').hidden=false;
+  console.error(error);
+});

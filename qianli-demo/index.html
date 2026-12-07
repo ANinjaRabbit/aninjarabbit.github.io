@@ -1,34 +1,96 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>千里江山 · 舟行</title>
-  <link rel="stylesheet" href="style.css">
-  <script type="importmap">{"imports":{"three":"./lib/three.module.js","@mkkellogg/gaussian-splats-3d":"./lib/gaussian-splats-3d.module.js?v=2"}}</script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#262f28">
+  <link rel="icon" href="data:,">
+  <title>千里江山 · 素绢游江</title>
+  <link rel="stylesheet" href="./style.css?v=voyage-20261207">
 </head>
 <body>
-  <main id="stage" aria-label="千里江山交互场景"></main>
-  <header id="hud">
-    <span class="seal">青绿</span><div><h1>千里江山<span>舟行</span></h1><p>一叶小舟，游于青绿之间</p></div>
-    <div class="actions"><button id="original" title="查看原画">原画</button><button id="settings" aria-expanded="false">设置</button></div>
-    <div id="status" role="status">正在载入画卷…</div>
+  <main id="stage" aria-label="千里江山三维场景"></main>
+  <header class="mast">
+    <div class="identity"><span class="seal" aria-hidden="true">行舟</span><div><h1>千里江山</h1><p id="status" role="status">主峰</p></div></div>
+    <nav aria-label="场景操作">
+      <button class="desktop-action" id="voyage-film">观景短片</button><button id="sound" aria-pressed="false">开启江声</button>
+      <button id="view-mode" hidden>混合对比</button><button id="boat-camera" aria-label="切换船上和跟船视角" aria-pressed="false">查看小舟</button><button class="desktop-action" id="show-original">原卷</button><button id="show-settings" class="settings-action">设置</button><button class="desktop-action" id="fullscreen" aria-label="进入全屏">⛶</button>
+    </nav>
   </header>
-  <aside id="panel" hidden>
-    <h2>观景设置 <button id="closeSettings" aria-label="关闭设置">×</button></h2>
-    <label>相机<select id="projection"><option value="perspective">透视视角</option><option value="mixed">混合相机 · 原画构图</option></select></label>
-    <label>视野 <output id="fovValue">60°</output><input id="fov" type="range" min="45" max="75" value="60" step="1"></label>
-    <label>景物距离 <output id="distanceValue">1.00</output><input id="distance" type="range" min="0.7" max="1.4" value="1" step="0.02"></label>
-    <label>纵深比例 <output id="depthValue">1.00</output><input id="depthScale" type="range" min="0.8" max="1.3" value="1" step="0.02"></label>
-    <label>鼠标灵敏度<input id="sensitivity" type="range" min="0.3" max="2" value="1" step="0.1"></label>
-    <label><input id="freeMovement" type="checkbox">自由移动 · 取消小舟航行边界</label>
-    <label>清晰度<select id="quality"><option value="0.65">流畅 · 0.65×</option><option value="1" selected>标准 · 1×</option><option value="1.5">精细 · 1.5×</option><option value="2">超采样 · 2×</option></select><output id="renderSize"></output></label>
-    <div class="checks"><label><input id="boat" type="checkbox" checked>小舟</label><span>所有遮挡／新视角补全层已停用</span></div>
-    <details><summary>场景层次</summary><div class="checks"><label><input id="layer0" type="checkbox" checked>近山</label><label><input id="layer1" type="checkbox" checked>中景</label><label><input id="layer2" type="checkbox" checked>远山</label><label><input id="layer3" type="checkbox" checked>河面</label></div></details>
-    <div class="panelActions"><button id="reset">回到起点</button><button id="fullscreen">全屏</button></div>
-    <p class="note">当前为局部画段的有限视角探索。船沿河域平移，转头不会改变船的朝向。大角度观察仍可能出现缺口。</p>
-    <a href="README.md" target="_blank">实验与运行说明</a>
-  </aside>
-  <footer id="hint">载入完成后，点击画面进入游览</footer>
-  <dialog id="originalDialog"><div class="dialogHead"><span>原画与已补全河面</span><button id="closeOriginal">关闭</button></div><img src="original.png" alt="原画画段与已补全的河面"></dialog>
-  <script type="module" src="main.js?v=2"></script>
-</body></html>
+
+  <section id="loading" class="notice" role="status">
+    <span id="loading-message">正在载入主峰画段</span>
+    <progress id="progress" aria-label="载入进度"></progress>
+    <button id="retry" hidden>重新载入</button>
+  </section>
+
+  <footer class="voyage" aria-label="航线">
+    <div class="guide" id="help">WASD 航行 · 点击画面转头 · Esc 释放鼠标</div>
+    <div class="chart">
+      <div class="track"><input id="route" type="range" min="0" max="1" step="0.001" aria-label="沿画卷航行"></div>
+      <div id="stops" class="stops" aria-label="画段"></div>
+    </div>
+  </footer>
+
+  <div class="touch-controls" aria-label="触屏航行">
+    <div id="joystick" aria-hidden="true"><span>↑</span><i></i></div>
+    <span class="touch-hint">拖动画面转头</span>
+    <button id="mobile-route" aria-expanded="false" aria-controls="stops">航线</button>
+  </div>
+
+  <dialog id="settings" aria-labelledby="settings-title">
+    <div class="dialog-title"><h2 id="settings-title">观景设置</h2><button data-close="settings" aria-label="关闭设置">×</button></div>
+    <div class="settings-layout">
+      <fieldset><legend>画面</legend>
+        <div class="setting"><label for="fov">视野</label><input id="fov" type="range" min="38" max="80" value="61"><output id="fov-label" for="fov">61°</output></div>
+        <div class="setting"><label for="quality">画面质量</label><select id="quality"><option value="0.65">省电</option><option value="0.85">流畅</option><option value="1" selected>标准</option><option value="1.5">高清</option></select><output id="render-size" for="quality"></output></div>
+        <label class="check"><input id="reflection" type="checkbox" checked> 水面实时倒影</label>
+        <label class="check"><input id="boat" type="checkbox" checked> 显示小舟</label>
+        <label class="check"><input id="repairs" type="checkbox" checked> 显示遮挡补面</label>
+        <label class="check"><input id="ink" type="checkbox" checked> 显示题字与印章</label>
+      </fieldset>
+      <fieldset><legend>操控</legend>
+        <div class="setting"><label for="sensitivity">转头灵敏度</label><input id="sensitivity" type="range" min="0.4" max="1.8" step="0.1" value="1"><output id="sensitivity-label" for="sensitivity">1.0×</output></div>
+        <div class="setting"><label for="sail-speed">航行速度</label><input id="sail-speed" type="range" min="0.5" max="1.6" step="0.1" value="1"><output id="speed-label" for="sail-speed">1.0×</output></div>
+        <label class="check"><input id="reduced-motion" type="checkbox"> 减弱镜头浮动</label>
+        <label class="check"><input id="invert-look" type="checkbox"> 反转上下视角</label>
+      </fieldset>
+      <fieldset><legend>声音</legend>
+        <div class="setting"><label for="volume">江声音量</label><input id="volume" type="range" min="0" max="100" step="5" value="85"><output id="volume-label" for="volume">85%</output></div>
+        <button id="settings-sound" type="button" aria-pressed="false">开启江声</button>
+      </fieldset>
+    </div>
+    <div class="dialog-actions">
+      <button id="settings-film" class="mobile-action">观景短片</button>
+      <button id="settings-original" class="mobile-action">查看原卷</button>
+      <button id="reference-view" hidden>原画正视</button>
+      <button id="reset">回到主峰</button>
+      <button id="defaults">恢复默认</button>
+    </div>
+  </dialog>
+
+  <dialog id="original" aria-labelledby="original-title">
+    <div class="dialog-title"><h2 id="original-title">千里江山图</h2><button data-close="original" aria-label="关闭原卷">×</button></div>
+    <div class="paper-scroll" tabindex="0" aria-label="横向滚动查看原卷"><img src="./roll.jpg" alt="千里江山图长卷"></div>
+    <section id="discovered-ink" hidden aria-label="已遇到的题跋">
+      <h3>已遇到的题跋</h3>
+      <details data-inscription="qianlong" hidden>
+        <summary>乾隆御题 · 1786 年</summary>
+        <img src="./assets/inscription_qianlong.png" alt="乾隆题诗原卷笔迹" loading="lazy">
+        <p>「江山千里望无垠，元气淋漓运以神。」诗中赞叹画里江山的气势，又借蔡京题跋里的「作人」，反问宋徽宗当年如何用人。</p>
+      </details>
+      <details data-inscription="caijing" hidden>
+        <summary>蔡京跋 · 1113 年</summary>
+        <img src="./assets/inscription_caijing.png" alt="蔡京题跋原卷笔迹" loading="lazy">
+        <p>蔡京记述，十八岁的希孟曾在画学做生徒。宋徽宗亲授画法后，希孟不到半年便呈上此卷。徽宗称许，将画赐给蔡京。</p>
+      </details>
+      <details data-inscription="puguang" hidden>
+        <summary>溥光跋 · 1303 年</summary>
+        <img src="./assets/inscription_puguang.png" alt="溥光题跋原卷笔迹" loading="lazy">
+        <p>溥光从少年时就开始看这幅画，观赏近百遍仍能发现新细节。他称赞画卷设色鲜明、布置宏远，比作「众星之孤月」。</p>
+      </details>
+    </section>
+  </dialog>
+  <script type="module" src="./main.js?v=voyage-20261207"></script>
+</body>
+</html>
