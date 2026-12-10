@@ -514,14 +514,15 @@ function attachControls() {
   });
   addEventListener('keyup',e=>keys.delete(e.code));
   addEventListener('blur',()=>{keys.clear();touchDrive.set(0,0);});
+  let drag=null;
   document.addEventListener('pointerlockchange',()=>{
     state.mouseLocked=document.pointerLockElement===canvas;
+    drag=null;
     keys.clear();
     help.textContent=state.mouseLocked?'WASD 航行 · 移动鼠标转头 · Esc 释放鼠标':'点击画面转头 · WASD 航行 · Esc 释放鼠标';
   });
   document.addEventListener('mousemove',e=>{ if (state.mouseLocked) turn(e.movementX,e.movementY); });
   canvas.tabIndex=0;
-  let drag=null;
   canvas.addEventListener('pointerdown',e=>{
     if(e.button!==0 || drag)return;
     canvas.focus();
@@ -537,7 +538,10 @@ function attachControls() {
     drag.x=e.clientX;
     drag.y=e.clientY;
   });
-  canvas.addEventListener('lostpointercapture',e=>{if(drag?.id===e.pointerId)drag=null;});
+  const endDrag=e=>{if(drag?.id===e.pointerId)drag=null;};
+  canvas.addEventListener('pointerup',endDrag);
+  canvas.addEventListener('pointercancel',endDrag);
+  canvas.addEventListener('lostpointercapture',endDrag);
 
 }
 
