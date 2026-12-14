@@ -1,10 +1,10 @@
 import { makeRiverAudio } from './river-scene.js';
-import { addCreeks, creekMouths } from './creek.js';
-import { addPaintedLandmarks } from './landmarks.js';
+import { addCreeks, creekMouths } from './creek.js?v=14-1214';
+import { addPaintedLandmarks } from './landmarks.js?v=14-1214';
 import * as THREE from './three.module.js';
 
 import { createSkiff } from './skiff.js';
-import { addAtmosphereToMaterial, currentSpeed, flowingWater, makeReflection, setWaterReflection, setupAtmosphere } from './atmosphere.js';
+import { addAtmosphereToMaterial, currentSpeed, flowingWater, makeReflection, setWaterReflection, setupAtmosphere } from './atmosphere.js?v=14-1214';
 
 const element = id => document.getElementById(id);
 const stage = element('stage');
@@ -16,8 +16,9 @@ const prefersTouch=matchMedia('(pointer: coarse)');
 const storageKey='qianli-voyage-preferences';
 const preferenceIds=['fov','quality','reflection','boat','sensitivity','sail-speed','reduced-motion','invert-look','volume'];
 const inputKeys = new Set(['KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','ShiftLeft','ShiftRight']);
-const stops = ['西端','西段','主峰','中东段','东段','东端'];
+const stops = ['西端','西段','河谷','主峰','中东段','东段','东端'];
 const landmarks=[
+  {x:-3.60,radius:.30,label:'河谷 · 两岸村舍'},
   {x:-9.88,radius:.39,label:'西端 · 卷尾题跋'},
   {x:-4.89,radius:.51,label:'西湾 · 溪水入江'},
   {x:-2.38,radius:.66,label:'主峰 · 栈桥与飞瀑'},
@@ -53,15 +54,47 @@ async function read(url, type) {
   return response[type]();
 }
 
-function materialFor(key, role) {
-  const cache = `${key}:${role}`;
+const solidLand=new THREE.ShaderMaterial({
+  side:THREE.DoubleSide,
+  vertexShader:`
+    varying vec3 vNormalView;
+    void main() {
+      vNormalView=normalMatrix*normal;
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+    }`,
+  fragmentShader:`
+    varying vec3 vNormalView;
+    void main() {
+      vec3 n=normalize(vNormalView);
+      if(n.z<0.) n=-n;
+      vec3 key=normalize(vec3(-.58,.84,.36));
+      float light=.115+.57*max(0.,dot(n,key))+.13*max(0.,n.z);
+      light+=.09*pow(max(0.,dot(n,normalize(key+vec3(0.,0.,1.)))),18.);
+      gl_FragColor=vec4(vec3(.98,.99,1.)*light,1.);
+      #include <colorspace_fragment>
+    }`
+});
+const solidWater=new THREE.MeshBasicMaterial({color:0x839694,side:THREE.DoubleSide});
+let solidView=false;
+
+function showSurface(mesh) {
+  if(mesh.name.includes('烟岚')){mesh.visible=!solidView;return;}
+  if (solidView && !mesh.geometry.hasAttribute('normal')) mesh.geometry.computeVertexNormals();
+  mesh.material=solidView ? (mesh.userData.channel ? solidWater : solidLand) : mesh.userData.paint;
+}
+
+const textureTasks=new Map();
+let groveTexture,cliffTexture,updateSites;
+function materialFor(key, role, grove=false, slope=false) {
+  const cache = `${key}:${role}:${grove}:${slope}`;
   if (materials.has(cache)) return materials.get(cache);
-  const task = textureLoader.loadAsync(`assets/${config.textures[key].file}`).then(texture => {
+  if(!textureTasks.has(key)) textureTasks.set(key,textureLoader.loadAsync(`assets/${config.textures[key].file}?v=14-1214`).catch(error=>{textureTasks.delete(key);throw error;}));
+  const task=textureTasks.get(key).then(texture => {
     texture.colorSpace = THREE.SRGBColorSpace;
-    texture.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
+    texture.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), role === 'terrain' ? 16 : 8);
     const ink = role === 'ink';
     const material=new THREE.MeshBasicMaterial({map:texture, side:THREE.DoubleSide, transparent:ink, alphaTest:ink ? .035 : 0, depthWrite:!ink});
-    if (config.final_voyage) installScrollMaterial(material, role, config.textures[key].crop);
+    if (config.final_voyage) installScrollMaterial(material, role, config.textures[key].crop, grove, slope);
     else if (mixedView) installReferenceProjection(material);
     else if (!config.ground_river && (role==='terrain'||role==='repair')) installWaterShading(material);
     return material;
@@ -73,41 +106,85 @@ function materialFor(key, role) {
   return task;
 }
 
-function installScrollMaterial(material, role, crop) {
-  if (role === 'channel') {
-    // A soft alpha feather over the base plane exposes the painted river interior.
+function installScrollMaterial(material, role, crop, grove=false, slope=false) {
+  if (role === 'channel' || role === 'mist') {
+    // Vertex weights fade the river edge or the upper-valley backdrop.
     material.transparent = true;
     material.depthWrite = false;
   }
-  material.customProgramCacheKey = () => role;
+  material.customProgramCacheKey = () => role + (grove ? '-grove' : '') + (slope ? '-slope' : '');
   material.onBeforeCompile = shader => {
+    shader.uniforms.cliff = {value:cliffTexture};
     shader.uniforms.pigment = {value: pigmentTexture};
+    if (grove) {
+      shader.uniforms.groveMap = {value: groveTexture};
+      shader.vertexShader = 'attribute vec3 groveUV; varying vec3 vGrove;\n' +
+        shader.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvGrove = groveUV;');
+      shader.fragmentShader = 'uniform sampler2D groveMap; varying vec3 vGrove;\n' + shader.fragmentShader;
+    }
+    if (role === 'bank') {
+      shader.vertexShader = 'attribute vec4 bankDetail; varying vec4 vBankDetail;\n' +
+        shader.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvBankDetail = bankDetail;');
+      shader.fragmentShader = 'varying vec4 vBankDetail;\n' + shader.fragmentShader;
+    }
     shader.uniforms.paintCrop = {value: new THREE.Vector2(...(crop ?? [0,1]))};
     shader.vertexShader = 'attribute float waterBlend; varying float vBlend; varying vec3 vWorld;\n' + shader.vertexShader.replace(
       '#include <begin_vertex>', '#include <begin_vertex>\nvBlend = waterBlend; vWorld = (modelMatrix * vec4(position, 1.0)).xyz;');
-    shader.fragmentShader = 'uniform sampler2D pigment; uniform vec2 paintCrop; varying float vBlend;\n' + shader.fragmentShader.replace(
+    shader.fragmentShader = 'uniform sampler2D cliff; uniform sampler2D pigment; uniform vec2 paintCrop; varying float vBlend;\n' + shader.fragmentShader.replace(
       '#include <map_fragment>', `#include <map_fragment>
       ${role === 'channel' ? 'diffuseColor.a *= vBlend;' : ''}
+      ${role === 'mist' ? `
+        // The web sky is cooler than the silk in Blender. Feather into it over the ridge.
+        float oblique = abs(normalize(cameraPosition - vWorld).x);
+        float mistHeight = vWorld.y + .012 * sin(27. * vWorld.x) + .006 * sin(47. * vWorld.x);
+        diffuseColor.a *= vBlend * (1. - smoothstep(.37, .72, oblique))
+                           * (1. - smoothstep(-.084, .109, mistHeight));` : ''}
+      ${role === 'bank' ? 'diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(map, vBankDetail.xy).rgb, vBankDetail.z) * vBankDetail.w;' : ''}
       ${role === 'terrain' || role === 'rock' ? `
         vec2 guideUv = vec2(paintCrop.x + vMapUv.x * paintCrop.y, vMapUv.y);
         vec3 p = vWorld;
+        float fineDetail = 1.-smoothstep(.004,.019,length(fwidth(p)));
         float fleck = sin(dot(p, vec3(139.0, 102.0, 67.0)) + sin(p.z*113.0))
                     * sin(dot(p, vec3(87.0, -134.0, 122.0)));
         float vein = sin(dot(p, vec3(35.0, -43.0, 58.0)) + 2.3*sin(p.x*29.0+p.z*15.0));
         float slope = dot(normalize(cross(dFdx(p), dFdy(p))), normalize(vec3(-.38, .75, .46)));
         float strata = sin(dot(p,vec3(57.,-91.,69.))+2.3*sin(p.z*32.+p.x*19.));
         vec3 stone = texture2D(pigment, guideUv).rgb;
-        vec3 seam = mix(vec3(.106,.156,.152),vec3(.40,.285,.135),smoothstep(-.6,.75,strata));
-        stone=mix(stone,seam,.15+.07*max(0.,vein))*(.96+.11*vein+.067*fleck+.14*abs(slope));
+        vec3 seam = stone;
+        stone=mix(stone,seam,.15+.07*max(0.,vein))*(.96+.11*vein+.067*fleck*fineDetail+.14*abs(slope));
         float easternToe=smoothstep(6.86,6.99,p.x)*(1.-smoothstep(7.26,7.34,p.x));
         easternToe*=smoothstep(-.216,-.179,p.y)*(1.-smoothstep(-.055,.105,p.y));
         easternToe*=smoothstep(-1.18,-.94,p.z);
-        float restored=max(vBlend,easternToe*(.52+.11*strata));
+        // Tangent-space painted grain from the scroll, independent of stretched rim UVs.
+        vec3 N = abs(normalize(cross(dFdx(p),dFdy(p))));
+        vec3 axis=pow(N,vec3(4.));axis/=max(.0001,dot(axis,vec3(1.)));
+        vec3 q = p*vec3(3.2,2.65,3.2);
+        q.y+=.043*sin(18.*p.x+8.*p.z)+.007*fleck;
+        vec3 paper=texture2D(cliff,q.zy).rgb*axis.x + texture2D(cliff,q.xz).rgb*axis.y + texture2D(cliff,q.xy).rgb*axis.z;
+        float grain=dot(paper,vec3(.25,.65,.1));
+        vec3 palette=mix(vec3(.11,.173,.153),vec3(.385,.272,.115),smoothstep(-.07,.11,grain-.167+.043*strata));
+        stone=mix(stone, palette, .14);
+        stone=mix(stone,paper,.39)*clamp(.74+1.40*grain,.72,1.3);
+        float west=(1.-smoothstep(-10.41,-10.03,p.x))*smoothstep(-.64,-.42,p.z);
+        float restored=max(max(vBlend,west),easternToe*(.52+.11*strata));
+        restored *= mix(.48,1.,smoothstep(.20,.84,restored));
         diffuseColor.rgb = mix(diffuseColor.rgb, stone, ${role === 'rock' ? '1.0' : 'restored'});
-        float shore = 1.-smoothstep(.003,.052,p.y+.212);
+        float shore = 1.-smoothstep(.002,.033,p.y+.212);
         diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.66,.77,.74),shore*.45);
       ` : ''}
       `);
+    if (grove) {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>',
+        'diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(groveMap, vGrove.xy).rgb, vGrove.z);\n#include <color_fragment>');
+    }
+    if (slope) {
+      shader.uniforms.slopeMap = {value: groveTexture};
+      shader.vertexShader = 'attribute vec3 slopeUV; varying vec3 vSlope;\n' +
+        shader.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvSlope = slopeUV;');
+      shader.fragmentShader = 'uniform sampler2D slopeMap; varying vec3 vSlope;\n' + shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        'diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(slopeMap, vSlope.xy).rgb, vSlope.z);\n#include <color_fragment>');
+    }
     addAtmosphereToMaterial(shader, role);
   };
 }
@@ -147,8 +224,7 @@ function triangles(quads, vertexCount) {
 
 function decodeBatch(data,batch,material) {
   const qpos=new Uint16Array(data,batch.bytes,3*batch.count);
-  const quv=new Uint16Array(data,batch.bytes+6*batch.count,2*batch.count);
-  const quads=new Uint32Array(data,batch.index,4*batch.quads);
+  const quv=new Uint16Array(data,batch.uv ?? batch.bytes+6*batch.count,2*batch.count);
   const position=new Float32Array(qpos.length);
   const uv=new Float32Array(quv.length);
   const [offset,span]=batch.texture_crop ?? [0,1];
@@ -166,10 +242,29 @@ function decodeBatch(data,batch,material) {
   geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));
   const level=batch.water===undefined ? new Uint8Array(batch.count) : new Uint8Array(data,batch.water,batch.count);
   geometry.setAttribute('waterBlend',new THREE.BufferAttribute(level,1,true));
-  geometry.setIndex(triangles(quads,batch.count));
+  if (batch.grove !== undefined) {
+    geometry.setAttribute('groveUV',new THREE.BufferAttribute(new Uint16Array(data,batch.grove,3*batch.count),3,true));
+  }
+  if (batch.slope !== undefined) {
+    geometry.setAttribute('slopeUV',new THREE.BufferAttribute(new Uint16Array(data,batch.slope,3*batch.count),3,true));
+  }
+  if (batch.detail !== undefined) {
+    geometry.setAttribute('bankDetail',new THREE.BufferAttribute(new Uint16Array(data,batch.detail,4*batch.count),4,true));
+  }
+  if (batch.triangles) {
+    geometry.setIndex(new THREE.BufferAttribute(new Uint32Array(data,batch.index,3*batch.triangles),1));
+  } else {
+    geometry.setIndex(triangles(new Uint32Array(data,batch.index,4*batch.quads),batch.count));
+  }
   const mesh=new THREE.Mesh(geometry,material);
-  if (batch.role==='terrain' || batch.role==='rock') {
-    const heightScale=1.25;
+  mesh.name=batch.name ?? batch.role;
+  mesh.renderOrder=batch.order ?? 0;
+  mesh.userData.paint=material;
+  mesh.userData.channel=batch.role==='channel';
+  showSurface(mesh);
+
+  if (['terrain','rock','rightbank','bank','house','mist'].includes(batch.role)) {
+    const heightScale=config.terrain_height_scale ?? 1.25;
     mesh.scale.y=heightScale;
     mesh.position.y=config.ground_river.level*(1-heightScale);
   }
@@ -185,9 +280,9 @@ function requestChunk(chunk) {
   if (meshes.has(chunk)) return meshes.get(chunk).promise;
   const entry={group:null,promise:null,lastUse:performance.now()};
   loadingCount++;
-  const assets=Promise.all(chunk.batches.map(batch=>materialFor(batch.texture,batch.role)));
+  const assets=Promise.all(chunk.batches.map(batch=>materialFor(batch.texture,batch.role,batch.grove!==undefined,batch.slope!==undefined)));
   const buffer=(async()=>{
-    const response=await fetch(`assets/${chunk.file}`);
+    const response=await fetch(`assets/${chunk.file}?v=14-1214`);
     if (!response.ok) throw new Error(`画段载入失败 · ${chunk.file}`);
     const payload=await response.arrayBuffer();
     const signature=new Uint8Array(payload,0,Math.min(2,payload.byteLength));
@@ -236,10 +331,10 @@ function streamNearby() {
       state.chunks--;
     }
   }
-  if (loadingCount>=2 || batchFailure) return;
+  if (loadingCount>=3 || batchFailure) return;
   const next=config.chunks.filter(chunk=>distance(chunk)<3.4&&!meshes.has(chunk)).sort((a,b)=>distance(a)-distance(b));
   if (next[0]) requestChunk(next[0]).catch(error=>{
-    batchFailure=true;
+    batchFailure=true;state.error=error.message;
     element('status').textContent=`${error.message}，点击航线重试`;
   });
   for (const tile of config.foreground_water) {
@@ -378,6 +473,10 @@ function turn(x,y) {
 }
 
 function attachControls() {
+  element('solid').onchange=event=>{
+    solidView=event.target.checked;
+    for(const entry of meshes.values()) entry.group?.children.forEach(showSurface);
+  };
   const canvas=renderer.domElement;
   const help=element('help');
   addEventListener('resize',resize);
@@ -502,7 +601,7 @@ function attachControls() {
   config.stops.forEach((x,i)=>{
     const button=document.createElement('button');
     button.textContent=stops[i];
-    button.onclick=()=>{ go(x,true);showRoute(false);canvas.focus(); };
+    button.onclick=()=>{ go(x,true);if(i===2)state.pitch=-.19;showRoute(false);canvas.focus(); };
     element('stops').append(button);
   });
   addEventListener('keydown',e=>{
@@ -639,7 +738,16 @@ function frame(now) {
   riverAudio.update(Math.min(1,velocity.length()*2),state.x,time,creekDistance,creekPan);
   vessel.visible=element('boat').checked;
   updateAtmosphere(camera,state,now/1000,vessel.visible);
-  updateCreek(time);
+  updateCreek(time,state.x,!solidView);
+  updateSites(state.x,!solidView);
+  // During long jumps keep the last complete frame until the new banks arrive.
+  state.settled=config.chunks.every(c=>distance(c)>=1.95 || meshes.get(c)?.group?.visible);
+  if (!state.settled && !batchFailure) {
+    streamNearby();
+    element('status').textContent='正在载入沿岸山水';
+    return;
+  }
+  if (state.settled) state.lastReadyX=state.x;
   renderReflection(camera,time);
   renderer.render(scene,camera);
   state.frames++;
@@ -657,7 +765,7 @@ function frame(now) {
 }
 
 async function start() {
-  config=await read('./scene.json','json');
+  config=await read('./scene.json?v=14-1214','json');
   const query=new URLSearchParams(location.search);
   mixedView=Boolean(config.template_camera || (config.ground_river && query.get('view')==='mixed'));
   state.projection=mixedView?'mixed':'perspective';
@@ -677,6 +785,7 @@ async function start() {
   if (config.direct_depth) element('boat').checked=false;
   const requestedX=query.get('x');
   state.x=requestedX!==null&&Number.isFinite(Number(requestedX))?limit(Number(requestedX),...config.bounds):config.initial_x;
+  if (Math.abs(state.x+3.60)<.22) state.pitch=-.19;
   state.z=mixedView ? 0 : .025;
   renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
   renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -693,7 +802,7 @@ async function start() {
   scene=new THREE.Scene();
   const level=config.ground_river.level;
   updateCreek=addCreeks(scene,level);
-  addPaintedLandmarks(scene);
+  updateSites=addPaintedLandmarks(scene);
   updateAtmosphere=setupAtmosphere(scene,config.sky,level,revealOriginalInk);
   try {
     const discovered=JSON.parse(localStorage.getItem(inscriptionStorage)||'[]');
@@ -713,6 +822,11 @@ async function start() {
   scene.add(sunlight);
   pigmentTexture = await textureLoader.loadAsync('./assets/side_pigment.jpg');
   pigmentTexture.colorSpace = THREE.SRGBColorSpace;
+  cliffTexture=await textureLoader.loadAsync('./assets/cliff.jpg');
+  cliffTexture.wrapS=cliffTexture.wrapT=THREE.MirroredRepeatWrapping;
+  cliffTexture.colorSpace=THREE.SRGBColorSpace;
+  cliffTexture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  groveTexture=(await materialFor('bank','bank')).map;
   for (const id of ['repairs','ink']) element(id).closest('label').hidden=true;
   element('view-mode').remove();
 

@@ -1,5 +1,14 @@
+function groupItems(values, key) {
+  const groups=new Map();
+  for (const value of values) {
+    const id=key(value);
+    if(!groups.has(id))groups.set(id,[]);
+    groups.get(id).push(value);
+  }
+  return groups;
+}
 import * as T from './three.module.js';
-import { authoredSites } from './authored-sites.js';
+import { authoredSites } from './authored-sites.js?v=14-1214';
 
 export function addPaintedLandmarks(scene) {
   const group=new T.Group();
@@ -145,8 +154,8 @@ export function addPaintedLandmarks(scene) {
   const sharedLeaves=makeCanopyGeometry();
   // Preserve the shape and pigment seed of each existing tree while
   // allowing the renderer to cull smaller stands independently.
-  for(const bank of Map.groupBy(trees,tree=>Math.floor(tree[0]/1.5)).values()){
-    const groups=Map.groupBy(bank.map((tree,seed)=>[tree,seed]),([tree])=>Math.floor(tree[0]/.48));
+  for(const bank of groupItems(trees,tree=>Math.floor(tree[0]/1.5)).values()){
+    const groups=groupItems(bank.map((tree,seed)=>[tree,seed]),([tree])=>Math.floor(tree[0]/.48));
     for(const grove of groups.values())plantGrove(grove);
   }
 
@@ -191,9 +200,9 @@ export function addPaintedLandmarks(scene) {
   group.updateMatrixWorld(true);
   const boxes=[];
   group.traverse(child=>{if(child.isMesh && child.geometry===unitBox) boxes.push(child);});
-  const byMaterial=Map.groupBy(boxes,box=>box.material);
+  const byMaterial=groupItems(boxes,box=>box.material);
   for(const [finish,matching] of byMaterial) {
-    const sections=Map.groupBy(matching,box=>Math.floor(box.matrixWorld.elements[12]/1.5));
+    const sections=groupItems(matching,box=>Math.floor(box.matrixWorld.elements[12]/1.5));
     for(const section of sections.values()){
       const batch=new T.InstancedMesh(unitBox,finish,section.length);
       section.forEach((box,i)=>{
@@ -205,6 +214,13 @@ export function addPaintedLandmarks(scene) {
     }
   }
 
+  const items=[];
+  group.traverse(o=>{
+    if(!o.isMesh)return;
+    const box=new T.Box3().setFromObject(o);
+    if (!box.isEmpty()) items.push([o,box.getCenter(new T.Vector3()).x]);
+  });
+  return (x,visible)=>{for(const [o,c] of items)o.visible=visible && Math.abs(c-x)<2.9;};
 }
 
 function makeCanopyGeometry() {

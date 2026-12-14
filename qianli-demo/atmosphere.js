@@ -90,14 +90,14 @@ const waterTint = `
   float farWater=smoothstep(1.9,4.75,length(vWorld-cameraPosition));
   float rollEnd=smoothstep(9.6,10.8,abs(q.x));
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.17,.188,.133),max(farWater,rollEnd));
-  diffuseColor.rgb=mix(diffuseColor.rgb,mirrorColor,reflectionStrength*border*(.13+.33*grazing)*(1.-bank*.41));
+  diffuseColor.rgb=mix(diffuseColor.rgb,mirrorColor,reflectionStrength*border*(.10+.36*grazing)*mix(1.,.69,bank));
   diffuseColor.rgb*=1.+nearDetail*(folds-.5)*.35;
   diffuseColor.rgb+=nearDetail*(flecks*vec3(.108,.113,.083)+max(finer-.64,0.)*vec3(.015,.018,.013));
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.62,.66,.52),brokenCrest*broadDetail*mix(.59,.24,farWater)*(1.-bank*.85));
-  diffuseColor.rgb*=1.-.17*bank;
+  diffuseColor.rgb*=1.-.14*bank*bank;
   vec2 tangent=vec2(shoreMap.b-.5,.5-shoreMap.g);
   float bankRipples=pow(max(0.,sin(bank*16.+riverNoise((q-tangent*riverTime*.095)*vec2(33.,49.))*8.)),5.);
-  diffuseColor.rgb+=vec3(.056,.064,.045)*bankRipples*bank*(1.-bank)*nearDetail;
+  diffuseColor.rgb+=vec3(.056,.064,.045)*bankRipples*smoothstep(.12,.43,bank)*(1.-bank)*nearDetail;
   vec2 hull=(q-boatXZ)/vec2(.36,.109);
   diffuseColor.rgb*=1.-.45*exp(-2.6*dot(hull,hull));
 `;
@@ -390,7 +390,7 @@ export function setupAtmosphere(scene, sky, level, onInscription) {
   const dryMap=new T.DataTexture(new Uint8Array([0,128,128,255]),1,1);
   dryMap.needsUpdate=true;
   atmosphere.shoreFlow.value=dryMap;
-  new T.TextureLoader().load('./assets/shore_flow.png',map=>{
+  new T.TextureLoader().load('./assets/shore_flow.png?v=14-1214',map=>{
     map.generateMipmaps=false;
     map.minFilter=T.LinearFilter;
     atmosphere.shoreFlow.value=map;

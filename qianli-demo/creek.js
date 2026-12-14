@@ -1,6 +1,6 @@
 import * as T from './three.module.js';
-import { authoredSites } from './authored-sites.js';
-import { currentSpeed } from './atmosphere.js';
+import { authoredSites } from './authored-sites.js?v=14-1214';
+import { currentSpeed } from './atmosphere.js?v=14-1214';
 
 const channel = [
   [-2.525,.034,-.764],[-2.516,-.015,-.732],[-2.507,-.055,-.725],
@@ -14,8 +14,12 @@ export const creekMouths=creekPaths.map(path=>new T.Vector2(path.at(-1)[0],path.
 
 export function addCreeks(scene,riverLevel) {
   const widths=[1,.54,.74,.84,.63,.67];
-  const updates=creekPaths.map((path,i)=>addCreek(scene,riverLevel,path,creekMouths[i],widths[i]));
-  return time=>updates.forEach(update=>update(time));
+  const updates=creekPaths.map((path,i)=>{
+    const bank=new T.Group(); scene.add(bank);
+    const update=addCreek(bank,riverLevel,path,creekMouths[i],widths[i]);
+    return (time,x,visible)=>{bank.visible=visible && Math.abs(x-creekMouths[i].x)<2.9;if(bank.visible)update(time);};
+  });
+  return (time,x,visible)=>updates.forEach(update=>update(time,x,visible));
 }
 
 function addCreek(scene,riverLevel,points,creekMouth,scale) {
