@@ -1,6 +1,6 @@
 import * as T from './three.module.js';
-import { authoredSites } from './authored-sites.js?v=14-1214';
-import { currentSpeed } from './atmosphere.js?v=14-1214';
+import { authoredSites } from './authored-sites.js?v=16-1214';
+import { currentSpeed } from './atmosphere.js?v=16-1214';
 
 const channel = [
   [-2.525,.034,-.764],[-2.516,-.015,-.732],[-2.507,-.055,-.725],

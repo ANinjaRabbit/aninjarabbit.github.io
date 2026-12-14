@@ -1,10 +1,10 @@
-import { makeRiverAudio } from './river-scene.js';
-import { addCreeks, creekMouths } from './creek.js?v=14-1214';
-import { addPaintedLandmarks } from './landmarks.js?v=14-1214';
+import { makeRiverAudio } from './river-scene.js?v=16-1214';
+import { addCreeks, creekMouths } from './creek.js?v=16-1214';
+import { addPaintedLandmarks } from './landmarks.js?v=16-1214';
 import * as THREE from './three.module.js';
 
-import { createSkiff } from './skiff.js';
-import { addAtmosphereToMaterial, currentSpeed, flowingWater, makeReflection, setWaterReflection, setupAtmosphere } from './atmosphere.js?v=14-1214';
+import { createSkiff } from './skiff.js?v=16-1214';
+import { addAtmosphereToMaterial, currentSpeed, flowingWater, makeReflection, setWaterReflection, setupAtmosphere } from './atmosphere.js?v=16-1214';
 
 const element = id => document.getElementById(id);
 const stage = element('stage');
@@ -88,7 +88,7 @@ let groveTexture,cliffTexture,updateSites;
 function materialFor(key, role, grove=false, slope=false) {
   const cache = `${key}:${role}:${grove}:${slope}`;
   if (materials.has(cache)) return materials.get(cache);
-  if(!textureTasks.has(key)) textureTasks.set(key,textureLoader.loadAsync(`assets/${config.textures[key].file}?v=14-1214`).catch(error=>{textureTasks.delete(key);throw error;}));
+  if(!textureTasks.has(key)) textureTasks.set(key,textureLoader.loadAsync(`assets/${config.textures[key].file}?v=16-1214`).catch(error=>{textureTasks.delete(key);throw error;}));
   const task=textureTasks.get(key).then(texture => {
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), role === 'terrain' ? 16 : 8);
@@ -143,32 +143,23 @@ function installScrollMaterial(material, role, crop, grove=false, slope=false) {
       ${role === 'terrain' || role === 'rock' ? `
         vec2 guideUv = vec2(paintCrop.x + vMapUv.x * paintCrop.y, vMapUv.y);
         vec3 p = vWorld;
-        float fineDetail = 1.-smoothstep(.004,.019,length(fwidth(p)));
-        float fleck = sin(dot(p, vec3(139.0, 102.0, 67.0)) + sin(p.z*113.0))
-                    * sin(dot(p, vec3(87.0, -134.0, 122.0)));
-        float vein = sin(dot(p, vec3(35.0, -43.0, 58.0)) + 2.3*sin(p.x*29.0+p.z*15.0));
-        float slope = dot(normalize(cross(dFdx(p), dFdy(p))), normalize(vec3(-.38, .75, .46)));
-        float strata = sin(dot(p,vec3(57.,-91.,69.))+2.3*sin(p.z*32.+p.x*19.));
-        vec3 stone = texture2D(pigment, guideUv).rgb;
-        vec3 seam = stone;
-        stone=mix(stone,seam,.15+.07*max(0.,vein))*(.96+.11*vein+.067*fleck*fineDetail+.14*abs(slope));
-        float easternToe=smoothstep(6.86,6.99,p.x)*(1.-smoothstep(7.26,7.34,p.x));
-        easternToe*=smoothstep(-.216,-.179,p.y)*(1.-smoothstep(-.055,.105,p.y));
-        easternToe*=smoothstep(-1.18,-.94,p.z);
-        // Tangent-space painted grain from the scroll, independent of stretched rim UVs.
-        vec3 N = abs(normalize(cross(dFdx(p),dFdy(p))));
-        vec3 axis=pow(N,vec3(4.));axis/=max(.0001,dot(axis,vec3(1.)));
-        vec3 q = p*vec3(3.2,2.65,3.2);
-        q.y+=.043*sin(18.*p.x+8.*p.z)+.007*fleck;
-        vec3 paper=texture2D(cliff,q.zy).rgb*axis.x + texture2D(cliff,q.xz).rgb*axis.y + texture2D(cliff,q.xy).rgb*axis.z;
-        float grain=dot(paper,vec3(.25,.65,.1));
-        vec3 palette=mix(vec3(.11,.173,.153),vec3(.385,.272,.115),smoothstep(-.07,.11,grain-.167+.043*strata));
-        stone=mix(stone, palette, .14);
-        stone=mix(stone,paper,.39)*clamp(.74+1.40*grain,.72,1.3);
+
+        vec3 n = abs(normalize(cross(dFdx(p),dFdy(p))));
+        vec3 w = n*n*n; w/=max(.0001,w.x+w.y+w.z);
+        vec3 q = p*vec3(2.16,1.68,2.16);
+        q.y+=.063*sin(12.*p.x+8.*p.z)+.015*cos(26.*p.z-17.*p.x);
+        q.xz+=.034*sin(p.y*14.+p.zx*8.);
+        vec3 detail=texture2D(cliff,q.zy).rgb*w.x+texture2D(cliff,q.xz).rgb*w.y+texture2D(cliff,q.xy).rgb*w.z;
+        vec3 fleck=texture2D(cliff,vec2(q.x-q.z,-q.y)*2.37+.17).rgb;
+        float ink=dot(fleck,vec3(.24,.66,.10));
+        vec3 stone=detail*(.89+.68*ink);
+        float ochre=.45+.27*sin(13.*p.x+5.*p.y+3.*p.z)+.17*cos(9.*p.z-11.*p.y);
+        stone=mix(stone,mix(vec3(.11,.165,.135),vec3(.34,.235,.089),ochre),.27);
+        vec3 pigmentSample=texture2D(pigment,guideUv).rgb;
         float west=(1.-smoothstep(-10.41,-10.03,p.x))*smoothstep(-.64,-.42,p.z);
-        float restored=max(max(vBlend,west),easternToe*(.52+.11*strata));
-        restored *= mix(.48,1.,smoothstep(.20,.84,restored));
-        diffuseColor.rgb = mix(diffuseColor.rgb, stone, ${role === 'rock' ? '1.0' : 'restored'});
+        float restored=max(west,vBlend);
+        stone=mix(stone,pigmentSample,${role==='rock'?'0.0':'.24'});
+        diffuseColor.rgb=mix(diffuseColor.rgb,stone,${role==='rock'?'1.0':'smoothstep(.05,.98,restored)'});
         float shore = 1.-smoothstep(.002,.033,p.y+.212);
         diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.66,.77,.74),shore*.45);
       ` : ''}
@@ -282,7 +273,7 @@ function requestChunk(chunk) {
   loadingCount++;
   const assets=Promise.all(chunk.batches.map(batch=>materialFor(batch.texture,batch.role,batch.grove!==undefined,batch.slope!==undefined)));
   const buffer=(async()=>{
-    const response=await fetch(`assets/${chunk.file}?v=14-1214`);
+    const response=await fetch(`assets/${chunk.file}?v=16-1214`);
     if (!response.ok) throw new Error(`画段载入失败 · ${chunk.file}`);
     const payload=await response.arrayBuffer();
     const signature=new Uint8Array(payload,0,Math.min(2,payload.byteLength));
@@ -765,7 +756,7 @@ function frame(now) {
 }
 
 async function start() {
-  config=await read('./scene.json?v=14-1214','json');
+  config=await read('./scene.json?v=16-1214','json');
   const query=new URLSearchParams(location.search);
   mixedView=Boolean(config.template_camera || (config.ground_river && query.get('view')==='mixed'));
   state.projection=mixedView?'mixed':'perspective';
@@ -822,7 +813,7 @@ async function start() {
   scene.add(sunlight);
   pigmentTexture = await textureLoader.loadAsync('./assets/side_pigment.jpg');
   pigmentTexture.colorSpace = THREE.SRGBColorSpace;
-  cliffTexture=await textureLoader.loadAsync('./assets/cliff.jpg');
+  cliffTexture=await textureLoader.loadAsync('./assets/cliff.jpg?v=16-1214');
   cliffTexture.wrapS=cliffTexture.wrapT=THREE.MirroredRepeatWrapping;
   cliffTexture.colorSpace=THREE.SRGBColorSpace;
   cliffTexture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());

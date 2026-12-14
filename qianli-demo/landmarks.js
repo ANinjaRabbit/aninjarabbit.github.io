@@ -8,7 +8,7 @@ function groupItems(values, key) {
   return groups;
 }
 import * as T from './three.module.js';
-import { authoredSites } from './authored-sites.js?v=14-1214';
+import { authoredSites } from './authored-sites.js?v=16-1214';
 
 export function addPaintedLandmarks(scene) {
   const group=new T.Group();

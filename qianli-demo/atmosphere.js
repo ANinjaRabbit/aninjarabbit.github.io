@@ -1,5 +1,5 @@
 import * as T from './three.module.js';
-import { makeSkyInscriptions, inkDeclarations, inkFragment } from './inscriptions.js';
+import { makeSkyInscriptions, inkDeclarations, inkFragment } from './inscriptions.js?v=16-1214';
 
 export const atmosphere = {
   time: {value:0},
@@ -390,7 +390,7 @@ export function setupAtmosphere(scene, sky, level, onInscription) {
   const dryMap=new T.DataTexture(new Uint8Array([0,128,128,255]),1,1);
   dryMap.needsUpdate=true;
   atmosphere.shoreFlow.value=dryMap;
-  new T.TextureLoader().load('./assets/shore_flow.png?v=14-1214',map=>{
+  new T.TextureLoader().load('./assets/shore_flow.png',map=>{
     map.generateMipmaps=false;
     map.minFilter=T.LinearFilter;
     atmosphere.shoreFlow.value=map;
