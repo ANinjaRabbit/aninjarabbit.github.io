@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>张子轩 20岁农历生日快乐 🎂✨ | 冬日甜心手账</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&family=ZCOOL+XiaoWei&family=Ma+Shan+Zheng&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- 全屏彩纸与特效画布 -->
+  <canvas id="confettiCanvas" aria-hidden="true"></canvas>
+
+  <!-- 飘浮可爱背景装饰（小樱樱花 × 罗小黑爪印 × 小红书贴纸） -->
+  <div class="floating-bg-decor" aria-hidden="true">
+    <span class="float-item f1">🌸</span>
+    <span class="float-item f2">🐾</span>
+    <span class="float-item f3">⭐</span>
+    <span class="float-item f4">🎀</span>
+    <span class="float-item f5">🌸</span>
+    <span class="float-item f6">✨</span>
+    <span class="float-item f7">🍒</span>
+    <span class="float-item f8">🐾</span>
+  </div>
+
+  <!-- ==================== 1. 密码解锁门 ==================== -->
+  <section id="lockScreen" class="lock-screen" aria-label="生日密码解锁">
+    <div class="lock-card">
+      <div class="washi-tape tape-top-left"></div>
+      <div class="washi-tape tape-top-right"></div>
+
+      <div class="lock-badge">
+        <span>📅 农历冬月初八 · 限定展期 12.16 — 12.27</span>
+      </div>
+
+      <!-- 可爱手绘：小樱魔法阵 × 罗小黑黑猫SVG -->
+      <div class="lock-mascot" id="lockMascot">
+        <svg viewBox="0 0 160 132" width="136" height="112" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- 小樱金色魔法阵光环 -->
+          <g class="magic-circle-spin">
+            <circle cx="80" cy="68" r="54" fill="#FFF3F8" stroke="#F7B7C9" stroke-width="2" stroke-dasharray="6 4"/>
+            <circle cx="80" cy="68" r="46" stroke="#F4C97A" stroke-width="1.6"/>
+            <polygon points="80,22 92,52 124,52 98,70 108,100 80,82 52,100 62,70 36,52 68,52" fill="none" stroke="#F5C469" stroke-width="1.4" opacity="0.72"/>
+          </g>
+          <!-- 罗小黑翘尾巴 -->
+          <path d="M112 88 Q132 76 126 58 Q123 50 116 54" stroke="#2D292A" stroke-width="7.5" stroke-linecap="round" fill="none"/>
+          <!-- 罗小黑圆滚滚身体 -->
+          <ellipse cx="80" cy="96" rx="22" ry="16" fill="#2D292A"/>
+          <!-- 罗小黑大耳朵 -->
+          <path d="M52 58 L46 28 L70 46 Z" fill="#2D292A" stroke="#2D292A" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M52 50 L50 36 L63 45 Z" fill="#F29DB4"/>
+          <path d="M108 58 L114 28 L90 46 Z" fill="#2D292A" stroke="#2D292A" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M108 50 L110 36 L97 45 Z" fill="#F29DB4"/>
+          <!-- 罗小黑圆头 -->
+          <ellipse cx="80" cy="68" rx="33" ry="27" fill="#2D292A"/>
+          <!-- 小樱粉色樱花小皇冠/蝴蝶结 -->
+          <path d="M68 38 C62 32 55 37 61 43 L74 44 Z" fill="#FF89B0" stroke="#FFFFFF" stroke-width="1.5"/>
+          <path d="M92 38 C98 32 105 37 99 43 L86 44 Z" fill="#FF89B0" stroke="#FFFFFF" stroke-width="1.5"/>
+          <circle cx="80" cy="42" r="5" fill="#FFE07D" stroke="#FFFFFF" stroke-width="1.5"/>
+          <!-- 罗小黑标志性超大绿眼睛 -->
+          <ellipse cx="66" cy="67" rx="9" ry="10.5" fill="#7CE063"/>
+          <ellipse cx="67.5" cy="67.5" rx="4.5" ry="6.5" fill="#1C191A"/>
+          <circle cx="64" cy="63" r="2.6" fill="#FFFFFF"/>
+          <circle cx="69" cy="71" r="1.2" fill="#FFFFFF"/>
+
+          <ellipse cx="94" cy="67" rx="9" ry="10.5" fill="#7CE063"/>
+          <ellipse cx="92.5" cy="67.5" rx="4.5" ry="6.5" fill="#1C191A"/>
+          <circle cx="90" cy="63" r="2.6" fill="#FFFFFF"/>
+          <circle cx="95" cy="71" r="1.2" fill="#FFFFFF"/>
+          <!-- 害羞腮红与猫嘴 -->
+          <ellipse cx="54" cy="75" rx="4.5" ry="2.4" fill="#FF9EBC" opacity="0.78"/>
+          <ellipse cx="106" cy="75" rx="4.5" ry="2.4" fill="#FF9EBC" opacity="0.78"/>
+          <path d="M75 76 Q77.5 79 80 76 Q82.5 79 85 76" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+          <!-- 樱花花瓣点缀 -->
+          <circle cx="24" cy="36" r="4" fill="#FFB3CC"/>
+          <circle cx="136" cy="32" r="3.5" fill="#FFE07D"/>
+          <path d="M133 96 L135 91 L137 96 L142 98 L137 100 L135 105 L133 100 L128 98 Z" fill="#FF94B8"/>
+        </svg>
+      </div>
+
+      <h1 class="lock-title">子轩的秘密生日手账</h1>
+      <p class="lock-subtitle">输入你的专属祝福口令，解除 20 岁魔法封印 🌸</p>
+
+      <!-- 可爱口令输入框 -->
+      <form id="passcodeForm" class="passcode-form" autocomplete="off">
+        <div class="passcode-input-wrap">
+          <span class="passcode-icon">🔑</span>
+          <input
+            type="password"
+            id="passcodeInput"
+            class="passcode-input"
+            placeholder="请输入解锁口令..."
+            aria-label="解锁口令"
+            spellcheck="false"
+          />
+          <button type="button" id="togglePwdBtn" class="toggle-pwd-btn" title="显示/隐藏口令" aria-label="显示或隐藏口令">👁️</button>
+        </div>
+
+        <p class="lock-status" id="lockStatus">✨ 输入口令开启 20 岁手账 ✨</p>
+
+        <div class="lock-action-row">
+          <button type="submit" class="btn-primary unlock-submit-btn" id="unlockSubmitBtn">🌸 封印解除</button>
+          <button type="button" class="btn-secondary hint-pill-btn" id="hintBtn">💡 小提示</button>
+        </div>
+      </form>
+
+      <div class="lock-hint-box" id="lockHintBox">
+        🐾 猜不到口令也没关系，随便输入一次试试看，小樱和小黑会施展魔法帮你填好哦 🌸
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 2. 主页面内容 ==================== -->
+  <div id="mainApp" class="main-app hidden">
+    <!-- 顶部小红书可爱风悬浮导航 -->
+    <header class="xhs-navbar">
+      <div class="nav-inner">
+        <a href="#hero" class="nav-brand">
+          <span class="brand-dot">🎂</span>
+          <span class="brand-text">子轩 · 20岁手账</span>
+        </a>
+
+        <nav class="nav-pills" aria-label="页面导航">
+          <a href="#hero" class="nav-pill active">🏠 寿星主页</a>
+          <a href="#footprint" class="nav-pill">🗺️ 打卡足迹</a>
+          <a href="#gallery" class="nav-pill">📸 小红书墙</a>
+          <a href="#cake-section" class="nav-pill">🕯️ 吹蜡烛</a>
+          <a href="#gacha-section" class="nav-pill">🎁 夸夸扭蛋</a>
+          <a href="#letter-section" class="nav-pill">💌 专属情书</a>
+          <a href="#secret-section" class="nav-pill secret-nav-pill hidden" id="secretNavPill">🔐 只给宝宝</a>
+        </nav>
+
+        <div class="nav-actions">
+          <button type="button" id="musicToggleBtn" class="music-btn" title="播放/暂停 旅行团《永远都会在》">
+            <span class="music-disc" id="musicDisc">💿</span>
+            <span class="music-label" id="musicLabel">永远都会在</span>
+          </button>
+          <input
+            type="range"
+            id="volumeSlider"
+            class="volume-slider"
+            min="0"
+            max="0.5"
+            step="0.02"
+            value="0.16"
+            title="调节背景音乐音量"
+            aria-label="背景音乐音量"
+          />
+        </div>
+        <audio id="bgmAudio" src="bgm.mp3" loop preload="auto"></audio>
+      </div>
+    </header>
+
+    <main class="page-container">
+      <!-- ========== HERO 寿星封面 ========== -->
+      <section id="hero" class="hero-section">
+        <div class="hero-card scrapbook-card">
+          <div class="washi-tape tape-center"></div>
+          <div class="sticker-badge sticker-top-left">🌸 绝对没问题的20岁</div>
+          <div class="sticker-badge sticker-top-right">🐾 罗小黑 & 小樱限定</div>
+
+          <div class="hero-grid">
+            <div class="hero-text">
+              <div class="lunar-pill">
+                <span>🌙 农历冬月初八 (12.16)</span>
+                <span class="dot-sep">→</span>
+                <span>☀️ 公历生日 (12.27)</span>
+              </div>
+
+              <!-- 12.16 ~ 12.27 双生日限定展期卡片 -->
+              <div class="exhibition-banner">
+                <div class="exhibition-top">
+                  <span class="exhibition-tag">🎪 20岁双生日限定纪念馆</span>
+                  <span class="exhibition-countdown" id="solarCountdownText">距离 12.27 公历生日还有 11 天 ✨</span>
+                </div>
+                <div class="exhibition-track">
+                  <div class="exhibition-fill" id="exhibitionFill" style="width: 12%;"></div>
+                </div>
+                <div class="exhibition-dates">
+                  <span>🎂 12.16 农历生日上线</span>
+                  <span>✨ 陪伴满整个生日周</span>
+                  <span>🎉 12.27 公历生日收官</span>
+                </div>
+              </div>
+
+              <h1 class="hero-title">
+                张子轩<br />
+                <span class="highlight-pink">20岁农历生日快乐！</span>
+              </h1>
+
+              <p class="hero-desc">
+                从 2006 到 2026，今天是我们最可爱的小寿星迈入 <strong>2 字头</strong> 的农历正日子啦 ✨
+                把一起走过的北京、武汉、深圳、香港，还有上周末热腾腾的火锅与樱桃蛋糕，统统装进这本只属于你的小红书甜心手账里 🍒
+              </p>
+
+              <!-- 小红书话题标签 -->
+              <div class="xhs-tags">
+                <span class="xhs-tag">#张子轩20岁快乐</span>
+                <span class="xhs-tag">#绝对没问题的20岁</span>
+                <span class="xhs-tag">#小樱与罗小黑守护</span>
+                <span class="xhs-tag">#永远都会在</span>
+              </div>
+
+              <!-- 专属数据小卡 -->
+              <div class="milestone-row">
+                <div class="milestone-chip">
+                  <span class="m-num" id="daysAliveNum">7,305+</span>
+                  <span class="m-label">来到世界闪耀的日子 ✨</span>
+                </div>
+                <div class="milestone-chip">
+                  <span class="m-num">4 城 · 15 帧</span>
+                  <span class="m-label">收藏的甜蜜足迹 📍</span>
+                </div>
+                <div class="milestone-chip">
+                  <span class="m-num">20 岁</span>
+                  <span class="m-label">闪闪发光的新篇章 🎀</span>
+                </div>
+              </div>
+
+              <div class="hero-cta-row">
+                <button type="button" class="btn-primary" id="celebrateBtn">
+                  🎉 给小寿星撒花庆祝
+                </button>
+                <a href="#cake-section" class="btn-secondary">
+                  🕯️ 去吹 20 岁蜡烛
+                </a>
+              </div>
+            </div>
+
+            <!-- 拍立得双图叠放 -->
+            <div class="hero-visual">
+              <div class="polaroid polaroid-back" data-photo-id="wuhan-birthday">
+                <div class="polaroid-img-wrap">
+                  <img src="上周末刚刚在武汉过的生日.jpg" alt="上周末在武汉提前过的生日" />
+                </div>
+                <p class="polaroid-cap">12.12 武汉提前过生日 🍒🎂</p>
+              </div>
+
+              <div class="polaroid polaroid-front" data-photo-id="couple-selfie">
+                <div class="washi-mini"></div>
+                <div class="polaroid-img-wrap">
+                  <img src="微信图片_20261216231039_29_401.jpg" alt="我们甜甜的合照" />
+                </div>
+                <p class="polaroid-cap">最爱的小寿星 · 永远笑眯眯 🤍</p>
+                <span class="polaroid-sticker">LIKE YOU 💗</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========== 城市打卡手账足迹 ========== -->
+      <section id="footprint" class="section-block">
+        <div class="section-header">
+          <span class="section-kicker">OUR TRAVEL PASSPORT ✈️</span>
+          <h2 class="section-title">一起盖章的 4 座城市足迹</h2>
+          <p class="section-sub">点击下方城市邮票，直达我们在那座城市留下的可爱瞬间 👇</p>
+        </div>
+
+        <div class="passport-grid" id="passportGrid">
+          <button type="button" class="stamp-card" data-city="北京">
+            <div class="stamp-seal">已打卡 ✓</div>
+            <div class="stamp-icon">🎢</div>
+            <h3>北京 · BEIJING</h3>
+            <p class="stamp-places">北京大学 · 勺园中餐厅 · 泊星地 · 环球影城</p>
+            <span class="stamp-count">📸 9 张珍藏记忆</span>
+          </button>
+
+          <button type="button" class="stamp-card" data-city="武汉">
+            <div class="stamp-seal">已打卡 ✓</div>
+            <div class="stamp-icon">🎂</div>
+            <h3>武汉 · WUHAN</h3>
+            <p class="stamp-places">中山公园 · 寿司郎 · 提前过的20岁生日火锅</p>
+            <span class="stamp-count">📸 3 张珍藏记忆</span>
+          </button>
+
+          <button type="button" class="stamp-card" data-city="深圳">
+            <div class="stamp-seal">已打卡 ✓</div>
+            <div class="stamp-icon">🎁</div>
+            <h3>深圳 · SHENZHEN</h3>
+            <p class="stamp-places">温柔细心的深圳行 · 给堂妹精心挑礼物</p>
+            <span class="stamp-count">📸 1 张珍藏记忆</span>
+          </button>
+
+          <button type="button" class="stamp-card" data-city="香港">
+            <div class="stamp-seal">已打卡 ✓</div>
+            <div class="stamp-icon">🌆</div>
+            <h3>香港 · HONG KONG</h3>
+            <p class="stamp-places">浪漫海风与街头漫步 · 专属心动定格</p>
+            <span class="stamp-count">📸 1 张珍藏记忆</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- ========== 小红书瀑布流相册 ========== -->
+      <section id="gallery" class="section-block">
+        <div class="section-header">
+          <span class="section-kicker">XIAOHONGSHU MEMORY FEED 📸</span>
+          <h2 class="section-title">子轩的小红书心动相册</h2>
+          <p class="section-sub">点开每张笔记可以查看大图、点赞收藏，还能写下此刻的小心情贴纸 🖍️</p>
+        </div>
+
+        <!-- 分类筛选胶囊 -->
+        <div class="filter-bar" id="filterBar" role="tablist">
+          <button type="button" class="filter-pill active" data-filter="all">✨ 全部 (15)</button>
+          <button type="button" class="filter-pill" data-filter="武汉">🎂 武汉 & 生日</button>
+          <button type="button" class="filter-pill" data-filter="北大">🎓 北京大学</button>
+          <button type="button" class="filter-pill" data-filter="环球">🎢 环球影城</button>
+          <button type="button" class="filter-pill" data-filter="深港">✈️ 深圳 & 香港</button>
+          <button type="button" class="filter-pill" data-filter="日常">🤍 甜甜日常</button>
+        </div>
+
+        <!-- 小红书瀑布流网格 (由 JS 动态渲染 15 张照片) -->
+        <div class="xhs-masonry" id="xhsMasonry"></div>
+      </section>
+
+      <!-- ========== 互动吹蜡烛 & 许愿流星瓶 ========== -->
+      <section id="cake-section" class="section-block">
+        <div class="cake-stage scrapbook-card">
+          <div class="washi-tape tape-top-left"></div>
+          <div class="washi-tape tape-top-right"></div>
+
+          <div class="section-header compact">
+            <span class="section-kicker">MAKE A 20TH WISH 🕯️</span>
+            <h2 class="section-title">吹灭 20 岁樱桃巧克力蛋糕蜡烛</h2>
+            <p class="section-sub" id="cakeInstruction">
+              复刻了你最爱的樱桃巧克力蛋糕 🍒 点击每根蜡烛，或者开启麦克风对着吹气吧！
+            </p>
+          </div>
+
+          <!-- 蛋糕舞台 -->
+          <div class="cake-scene" id="cakeScene">
+            <div class="wish-sky-stars" id="wishSkyStars" aria-hidden="true"></div>
+
+            <div class="birthday-cake" id="birthdayCake">
+              <!-- 蜡烛组 (2 和 0 + 3根小彩蜡) -->
+              <div class="candles-row" id="candlesRow">
+                <button type="button" class="candle lit" data-candle="0" aria-label="第1根蜡烛">
+                  <span class="flame"></span>
+                  <span class="smoke"></span>
+                  <span class="candle-body stripe-pink"></span>
+                </button>
+                <button type="button" class="candle lit candle-num" data-candle="1" aria-label="数字2蜡烛">
+                  <span class="flame"></span>
+                  <span class="smoke"></span>
+                  <span class="candle-digit">2</span>
+                </button>
+                <button type="button" class="candle lit candle-num" data-candle="2" aria-label="数字0蜡烛">
+                  <span class="flame"></span>
+                  <span class="smoke"></span>
+                  <span class="candle-digit">0</span>
+                </button>
+                <button type="button" class="candle lit" data-candle="3" aria-label="第4根蜡烛">
+                  <span class="flame"></span>
+                  <span class="smoke"></span>
+                  <span class="candle-body stripe-mint"></span>
+                </button>
+              </div>
+
+              <!-- 樱桃装饰 -->
+              <div class="cherries-row" aria-hidden="true">
+                <span class="cherry">🍒</span>
+                <span class="cherry">🍒</span>
+                <span class="cherry">🍒</span>
+                <span class="cherry">🍒</span>
+                <span class="cherry">🍒</span>
+              </div>
+
+              <!-- 奶油花边与巧克力蛋糕体 -->
+              <div class="cake-cream-top"></div>
+              <div class="cake-layer-top">
+                <span class="cake-plaque">Zixuan · 20</span>
+              </div>
+              <div class="cake-layer-bottom">
+                <div class="cake-dots"></div>
+              </div>
+              <div class="cake-plate"></div>
+            </div>
+          </div>
+
+          <!-- 吹蜡烛操作按钮 -->
+          <div class="cake-controls">
+            <button type="button" class="btn-primary" id="blowAllBtn">💨 一口气吹灭蜡烛</button>
+            <button type="button" class="btn-secondary" id="micBlowBtn">🎤 用麦克风吹气</button>
+            <button type="button" class="btn-ghost" id="relightBtn">🔥 重新点燃</button>
+          </div>
+          <p class="mic-status" id="micStatus"></p>
+
+          <!-- 许愿瓶 -->
+          <div class="wish-box">
+            <label for="wishInput" class="wish-label">🌠 写下张子轩 20 岁的生日愿望（会存进专属许愿瓶哦）：</label>
+            <div class="wish-input-row">
+              <input type="text" id="wishInput" maxlength="80" placeholder="比如：20岁天天开心、吃不胖、一起去更多好玩的地方~" />
+              <button type="button" class="btn-primary" id="saveWishBtn">✨ 放飞愿望</button>
+            </div>
+            <div class="wish-list" id="wishList"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========== 夸夸扭蛋机 & 专属生日兑换券 ========== -->
+      <section id="gacha-section" class="section-block">
+        <div class="section-header">
+          <span class="section-kicker">KAWAII GACHA & COUPONS 🎁</span>
+          <h2 class="section-title">20岁专属夸夸扭蛋机 & 宠爱兑换券</h2>
+          <p class="section-sub">拧一下扭蛋机，掉落一颗只给张子轩的甜言蜜语胶囊 🍬</p>
+        </div>
+
+        <div class="gacha-layout">
+          <!-- 左侧：可爱扭蛋机 -->
+          <div class="gacha-machine-card scrapbook-card">
+            <div class="gacha-dome" id="gachaDome">
+              <div class="gacha-ball b1">🍓</div>
+              <div class="gacha-ball b2">🎀</div>
+              <div class="gacha-ball b3">🍒</div>
+              <div class="gacha-ball b4">⭐</div>
+              <div class="gacha-ball b5">🧸</div>
+              <div class="gacha-ball b6">💗</div>
+              <div class="gacha-ball b7">🍰</div>
+            </div>
+            <div class="gacha-body">
+              <div class="gacha-label">ZIXUAN'S LUCKY GACHA</div>
+              <button type="button" class="gacha-crank-btn" id="gachaBtn">
+                <span>🎲 拧一下扭蛋！</span>
+              </button>
+              <div class="gacha-chute">
+                <div class="dropped-capsule" id="droppedCapsule">🎁</div>
+              </div>
+            </div>
+
+            <div class="gacha-result-card" id="gachaResult">
+              <span class="gacha-result-tag">✨ 点击上方按钮扭出你的今日夸夸</span>
+              <p class="gacha-result-text">准备好了吗？每一颗扭蛋里都藏着一句认真的偏爱 💗</p>
+            </div>
+          </div>
+
+          <!-- 右侧：4张可盖章领取的专属兑换券 -->
+          <div class="coupons-panel">
+            <h3 class="coupons-heading">🎟️ 20岁无限期有效 · 宠爱兑换券</h3>
+            <p class="coupons-sub">点击即可盖上「已收入囊中」印章，随时向男朋友兑现！</p>
+            <div class="coupons-grid" id="couponsGrid"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========== 压轴：火漆信封专属情书 ========== -->
+      <section id="letter-section" class="section-block">
+        <div class="section-header">
+          <span class="section-kicker">A LETTER FOR YOU 💌</span>
+          <h2 class="section-title">拆开写给 20 岁张子轩的一封信</h2>
+          <p class="section-sub">点击粉色爱心火漆印，展开这封藏满心意的手写信 🎀</p>
+        </div>
+
+        <div class="envelope-stage">
+          <div class="envelope-wrapper" id="envelopeWrapper">
+            <div class="envelope-back"></div>
+            <div class="letter-paper" id="letterPaper">
+              <div class="letter-header">
+                <span>致 最可爱的张子轩：</span>
+                <span class="letter-date">农历冬月初八 · 2026.12.16</span>
+              </div>
+              <div class="letter-body" id="letterBody">
+                <p>小寿星，20岁农历生日快乐呀！🎂✨</p>
+                <p>从 2006 年的冬天到现在，你正式迈入闪闪发光的 20 岁啦。上周末在武汉和大家一起热热闹闹地提前过了生日、吃了火锅、捧着樱桃巧克力蛋糕拍照的样子，我现在想起来还是觉得好幸福。</p>
+                <p>翻看相册的时候突然发现，我们不知不觉已经一起走过了好多地方：在<strong>北京</strong>逛过未名湖畔的北大、去过勺园中餐厅和泊星地、在环球影城玩得像个小孩；在<strong>武汉</strong>一起逛中山公园、吃寿司郎；在<strong>深圳</strong>陪你细心地给堂妹挑礼物；还有在<strong>香港</strong>留下的专属风景……</p>
+                <p>其实去哪里都很好玩，但最让我心动的一直是「身边是你」。喜欢你戴着眼镜笑起来弯弯的眼睛，喜欢你对生活里每一个小细节都充满热情的可爱模样。</p>
+                <p>新的一岁，祝我的张子轩永远无忧无虑、平安健康、学业顺顺利利，想吃的全都吃不胖，想去的远方我都陪你一一打卡！</p>
+                <p class="letter-sign">永远偏爱你的男朋友 🤍<br /><span>2026年冬月初八 记</span></p>
+              </div>
+            </div>
+            <div class="envelope-front"></div>
+            <div class="envelope-flap"></div>
+            <button type="button" class="wax-seal-btn" id="waxSealBtn" aria-label="拆开信封">
+              <span class="seal-heart">💗</span>
+              <span class="seal-text">点我拆信</span>
+            </button>
+          </div>
+          <button type="button" class="btn-ghost letter-toggle-btn hidden" id="closeLetterBtn">
+            ✉️ 收起信纸
+          </button>
+        </div>
+      </section>
+
+      <!-- ========== 仅私密口令可见：给宝宝的真心话 ========== -->
+      <section id="secret-section" class="section-block secret-section hidden">
+        <div class="secret-card scrapbook-card">
+          <div class="washi-tape tape-top-left"></div>
+          <div class="washi-tape tape-top-right"></div>
+
+          <div class="secret-badge-row">
+            <span class="secret-pill">🔐 ONLY FOR ZZX · 仅宝宝可见</span>
+            <span class="secret-pill-soft">💗 zzxzscforever</span>
+          </div>
+
+          <h2 class="secret-title">最后，还有几句只说给宝宝听的话 🤍</h2>
+
+          <div class="secret-note-paper">
+            <p>宝宝，我知道我老是喜欢惹你生气，我也知道我老是喜欢不理你，但是我真的超级喜欢宝宝，宝宝是我这辈子最喜欢的人，我现在和以后都会爱你。</p>
+            <p>宝宝，我没有跟你说，我其实昨天就发烧了，现在38.6度（刚刚测的），但是我怕宝宝骂我，怕宝宝担心。。。</p>
+            <p>宝宝你不要生气了，我是真的不知道动态发什么，我真的不是懒得发。。。我错了。。。</p>
+            <p class="secret-highlight-line">让我们一直爱下去吧。💗</p>
+          </div>
+
+          <div class="secret-footer-tag">
+            <span>🌡️ 写于发烧 38.6°C 的冬月初八深夜 · 但满脑子都是你</span>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- 页脚 -->
+    <footer class="xhs-footer">
+      <p>Made with 💗 exclusively for <strong>张子轩</strong> · 20岁双生日限定纪念馆</p>
+      <p class="footer-mini">限定展期：2026.12.16（农历冬月初八）— 2026.12.27（公历生日）· 愿岁岁常欢愉，年年皆胜意 ✨</p>
+      <button type="button" class="btn-ghost footer-lock-btn" id="relockBtn">🔒 重新锁上手账</button>
+    </footer>
+
+    <!-- 互动浮动贴纸：可点击的罗小黑 × 小樱樱花小挂件 -->
+    <div class="xiaohei-pet-wrap" id="xiaoheiPetWrap">
+      <div class="xiaohei-bubble hidden" id="xiaoheiBubble">喵~ 子轩20岁绝对没问题的！🌸</div>
+      <button type="button" class="xiaohei-pet-btn" id="xiaoheiPetBtn" aria-label="戳一戳罗小黑">
+        <svg viewBox="0 0 80 80" width="54" height="54" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="40" cy="40" r="36" fill="#FFF3F8" stroke="#FFB6CF" stroke-width="2.5"/>
+          <path d="M22 36 L19 18 L34 29 Z" fill="#2A2627"/>
+          <path d="M58 36 L61 18 L46 29 Z" fill="#2A2627"/>
+          <ellipse cx="40" cy="44" rx="22" ry="18" fill="#2A2627"/>
+          <ellipse cx="31" cy="43" rx="6" ry="7" fill="#7CE063"/>
+          <ellipse cx="32" cy="43.5" rx="3" ry="4.5" fill="#1A1718"/>
+          <circle cx="29.5" cy="40.5" r="1.8" fill="#FFFFFF"/>
+          <ellipse cx="49" cy="43" rx="6" ry="7" fill="#7CE063"/>
+          <ellipse cx="48" cy="43.5" rx="3" ry="4.5" fill="#1A1718"/>
+          <circle cx="46.5" cy="40.5" r="1.8" fill="#FFFFFF"/>
+          <path d="M37 50 Q38.5 52 40 50 Q41.5 52 43 50" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round"/>
+          <!-- 小樱樱花发饰 -->
+          <circle cx="53" cy="27" r="5" fill="#FF89B0" stroke="#FFFFFF" stroke-width="1.4"/>
+          <circle cx="53" cy="27" r="1.8" fill="#FFE07D"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- 手机端专属底部小红书胶囊导航栏 -->
+    <nav class="mobile-bottom-nav" aria-label="手机端快速导航">
+      <a href="#hero" class="m-nav-item active" data-target="hero"><span>🏠</span><small>主页</small></a>
+      <a href="#footprint" class="m-nav-item" data-target="footprint"><span>🗺️</span><small>足迹</small></a>
+      <a href="#gallery" class="m-nav-item" data-target="gallery"><span>📸</span><small>相册</small></a>
+      <a href="#cake-section" class="m-nav-item" data-target="cake-section"><span>🕯️</span><small>蛋糕</small></a>
+      <a href="#gacha-section" class="m-nav-item" data-target="gacha-section"><span>🎁</span><small>扭蛋</small></a>
+      <a href="#letter-section" class="m-nav-item" data-target="letter-section"><span>💌</span><small>情书</small></a>
+      <a href="#secret-section" class="m-nav-item secret-m-nav hidden" id="secretMobileNav" data-target="secret-section"><span>💗</span><small>宝宝</small></a>
+    </nav>
+  </div>
+
+  <!-- ==================== 3. 小红书笔记详情弹窗 ==================== -->
+  <div id="photoModal" class="photo-modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-backdrop" id="modalBackdrop"></div>
+    <div class="modal-card">
+      <button type="button" class="modal-close" id="modalCloseBtn" aria-label="关闭弹窗">✕</button>
+      <div class="modal-layout">
+        <div class="modal-media">
+          <img id="modalImg" src="" alt="" />
+        </div>
+        <div class="modal-sidebar">
+          <div class="modal-author">
+            <div class="author-avatar">🐶</div>
+            <div>
+              <div class="author-name">张子轩的专属摄影师</div>
+              <div class="author-loc" id="modalLocation">📍 武汉</div>
+            </div>
+            <span class="author-follow">已偏爱 💗</span>
+          </div>
+
+          <div class="modal-content-scroll">
+            <h3 class="modal-title" id="modalTitle"></h3>
+            <p class="modal-caption" id="modalCaption"></p>
+            <div class="modal-tags" id="modalTags"></div>
+            <div class="modal-date" id="modalDate"></div>
+
+            <hr class="modal-divider" />
+
+            <!-- 留言贴纸区 -->
+            <div class="modal-comments-section">
+              <h4>💬 悄悄话留言贴纸</h4>
+              <div class="modal-comments-list" id="modalCommentsList"></div>
+            </div>
+          </div>
+
+          <div class="modal-footer">
+            <form id="commentForm" class="comment-form">
+              <input type="text" id="commentInput" maxlength="60" placeholder="写一句此刻的心情贴纸吧 ✨" />
+              <button type="submit" class="comment-send-btn">发送</button>
+            </form>
+            <button type="button" class="modal-like-btn" id="modalLikeBtn">
+              <span class="heart-icon">🤍</span>
+              <span id="modalLikeCount">520</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
