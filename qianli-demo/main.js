@@ -1,3 +1,4 @@
+import {setupHUD,updateHUD,takePhoto} from './hud.js?v=17';
 import { makeRiverAudio } from './river-scene.js?v=16-1214';
 import { addCreeks, creekMouths } from './creek.js?v=16-1214';
 import { addPaintedLandmarks } from './landmarks.js?v=16-1214';
@@ -468,6 +469,7 @@ function attachControls() {
     solidView=event.target.checked;
     for(const entry of meshes.values()) entry.group?.children.forEach(showSurface);
   };
+  let drag=null;
   const canvas=renderer.domElement;
   const help=element('help');
   addEventListener('resize',resize);
@@ -475,14 +477,8 @@ function attachControls() {
     applyPreferences(id==='quality' || id==='fov');
     savePreferences();
   });
-  element('defaults').onclick=()=>{loadPreferences(true);savePreferences();};
-  const routeButton=element('mobile-route');
-  const chart=document.querySelector('.voyage');
-  const showRoute=expanded=>{
-    chart.classList.toggle('route-open',expanded);
-    routeButton.setAttribute('aria-expanded',String(expanded));
-  };
-  routeButton.onclick=()=>showRoute(routeButton.getAttribute('aria-expanded')==='false');
+  element('defaults').onclick=()=>{if(element('solid').checked)element('solid').click();loadPreferences(true);savePreferences();};
+  setupHUD(config,state,go,()=>{keys.clear();touchDrive.set(0,0);velocity.set(0,0);drag=null;});
   const joystick=element('joystick');
   const thumb=joystick.querySelector('i');
   let joystickPointer=null;
@@ -540,8 +536,10 @@ function attachControls() {
   element('voyage-film').onclick=async()=>{
     if (voyageStart!==null) { stopVoyage(); return; }
     if (document.pointerLockElement) document.exitPointerLock();
+    state.beforeFilm={x:state.x,z:state.z,pitch:state.pitch,yaw:state.yaw,chase:state.chase,sound:element('sound').getAttribute('aria-pressed')==='true'};
     go(-2.48,true);
     state.chase=false;
+    element('boat-camera').setAttribute('aria-pressed','false');
     element('boat-camera').textContent='查看小舟';
     state.z=.08;
     state.pitch=.08;
@@ -592,35 +590,37 @@ function attachControls() {
   config.stops.forEach((x,i)=>{
     const button=document.createElement('button');
     button.textContent=stops[i];
-    button.onclick=()=>{ go(x,true);if(i===2)state.pitch=-.19;showRoute(false);canvas.focus(); };
+    button.onclick=()=>{ go(x,true);if(i===2)state.pitch=-.19;element('atlas').close();canvas.focus(); };
     element('stops').append(button);
   });
   addEventListener('keydown',e=>{
     if (e.code==='Escape' && voyageStart!==null) { stopVoyage(); return; }
     if (e.code==='Escape' && document.pointerLockElement) { document.exitPointerLock(); return; }
+    if(document.querySelector('dialog[open]')||voyageStart!==null)return;
     if (!inputKeys.has(e.code) || e.target.closest?.('input, select, dialog')) return;
     e.preventDefault();
     keys.add(e.code);
   });
   addEventListener('keyup',e=>keys.delete(e.code));
-  addEventListener('blur',()=>{keys.clear();touchDrive.set(0,0);});
-  let drag=null;
+  addEventListener('blur',()=>{keys.clear();touchDrive.set(0,0);drag=null;joystickPointer=null;thumb.style.transform='';});
   document.addEventListener('pointerlockchange',()=>{
     state.mouseLocked=document.pointerLockElement===canvas;
     drag=null;
     keys.clear();
+    document.body.classList.toggle('locked',state.mouseLocked);
     help.textContent=state.mouseLocked?'WASD 航行 · 移动鼠标转头 · Esc 释放鼠标':'点击画面转头 · WASD 航行 · Esc 释放鼠标';
   });
-  document.addEventListener('mousemove',e=>{ if (state.mouseLocked) turn(e.movementX,e.movementY); });
+  document.addEventListener('mousemove',e=>{ if (state.mouseLocked&&!document.querySelector('dialog[open]')) turn(e.movementX,e.movementY); });
   canvas.tabIndex=0;
   canvas.addEventListener('pointerdown',e=>{
-    if(e.button!==0 || drag)return;
+    if(voyageStart!==null||e.button!==0 || drag)return;
     canvas.focus();
+    if(document.pointerLockElement===canvas)return;
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY};
+    canvas.setPointerCapture(e.pointerId);
     if(e.pointerType==='mouse' && canvas.requestPointerLock && !state.mouseLocked){
       try { canvas.requestPointerLock()?.catch(()=>{}); } catch { /* Drag remains available. */ }
     }
-    drag={id:e.pointerId,x:e.clientX,y:e.clientY};
-    canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove',e=>{
     if(drag?.id!==e.pointerId || state.mouseLocked)return;
@@ -642,8 +642,15 @@ const look=new THREE.Vector3();
 const zBounds=[-.10,.17];
 function stopVoyage() {
   voyageStart=null;
+  if(state.beforeFilm){
+    const {sound,x,...pose}=state.beforeFilm;
+    go(x);Object.assign(state,pose);delete state.beforeFilm;
+    if(!sound&&element('sound').getAttribute('aria-pressed')==='true')element('sound').click();
+  }
   document.body.classList.remove('screening');
   element('voyage-film').textContent='观景短片';
+  element('boat-camera').setAttribute('aria-pressed',String(state.chase));
+  element('boat-camera').textContent=state.chase?'回到船上':'查看小舟';
 }
 
 function revealOriginalInk(key) {
@@ -741,6 +748,7 @@ function frame(now) {
   if (state.settled) state.lastReadyX=state.x;
   renderReflection(camera,time);
   renderer.render(scene,camera);
+  if(state.capture){state.capture=false;takePhoto(renderer.domElement)}
   state.frames++;
   if (now-lastStatus>160) {
     lastStatus=now;
@@ -750,7 +758,8 @@ function frame(now) {
     const nearest=config.stops.reduce((best,x,i,a)=>Math.abs(x-state.x)<Math.abs(a[best]-state.x)?i:best,0);
     Array.from(element('stops').children).forEach((button,i)=>button.setAttribute('aria-current',i===nearest?'location':'false'));
     const landmark=landmarks.find(point=>Math.abs(state.x-point.x)<point.radius);
-    const status=loadingCount?'正在载入相邻画段':landmark?.label ?? stops[nearest];
+    updateHUD(state,config,nearest);
+    const status=landmark?.label ?? stops[nearest];
     if(!batchFailure && element('status').textContent!==status)element('status').textContent=status;
   }
 }

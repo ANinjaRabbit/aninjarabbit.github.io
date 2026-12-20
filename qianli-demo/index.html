@@ -6,47 +6,77 @@
   <meta name="theme-color" content="#262f28">
   <link rel="icon" href="data:,">
   <title>千里江山 · 素绢游江</title>
-  <link rel="stylesheet" href="./style.css?v=16-1214">
+  <link rel="stylesheet" href="./style.css?v=17">
 </head>
 <body>
   <main id="stage" aria-label="千里江山三维场景"></main>
+
   <header class="mast">
-    <div class="identity"><span class="seal" aria-hidden="true">行舟</span><div><h1>千里江山</h1><p id="status" role="status">主峰</p></div></div>
+    <div class="identity">
+      <svg viewBox="0 0 72 72" class="crest" aria-hidden="true">
+        <circle cx="36" cy="36" r="31" fill="#112f2dd9" stroke="#efdaaa"/>
+        <circle cx="36" cy="36" r="28" fill="none" stroke="#efdaaa66" stroke-dasharray="1 3"/>
+        <path fill="#e2c27c" d="M36 0l4 7-4 4-4-4zM33 66l3-3 3 3-3 6z"/>
+        <circle cx="46" cy="24" r="5" fill="#d48053"/>
+        <path fill="#82a091" d="M12 44l12-14 5 4 8-13 8 13 4-3 11 13z"/>
+        <path d="M12 44l12-14 5 4 8-13 8 13 4-3 11 13M23 42l7-8m6-10-1 9-5 9m8-17 1 8 5 8m-27 6h25m-14 4h22m-20 4h9" stroke="#ffedbb" stroke-width="1.4" fill="none"/>
+      </svg>
+      <div><h1>千里江山<small>行舟</small></h1><p id="status" role="status">主峰</p></div>
+    </div>
     <nav aria-label="场景操作">
-      <button class="desktop-action" id="voyage-film">观景短片</button><button id="sound" aria-pressed="false">开启江声</button>
-      <button id="view-mode" hidden>混合对比</button><button id="boat-camera" aria-label="切换船上和跟船视角" aria-pressed="false">查看小舟</button><button class="desktop-action" id="show-original">原卷</button><button id="show-settings" class="settings-action">设置</button><button class="desktop-action" id="fullscreen" aria-label="进入全屏">⛶</button>
+      <button id="voyage-film" data-icon="play">观景短片</button>
+      <button id="sound" data-icon="sound" aria-pressed="false">开启江声</button>
+      <button id="view-mode" hidden>混合对比</button>
+      <button id="boat-camera" data-icon="boat" aria-pressed="false">查看小舟</button>
+      <button id="show-original" data-icon="roll">原卷题跋</button>
+      <button id="shot" data-icon="capture">留影</button><button id="fullscreen" data-icon="full">全屏</button>
+      <button id="show-settings" data-icon="gear">观景设置</button>
     </nav>
   </header>
-
+  <div id="toast" role="status" hidden></div>
   <section id="loading" class="notice" role="status">
-    <span id="loading-message">正在载入沿岸山水</span>
+    <strong>千 里 江 山</strong><span id="loading-message">正在载入沿岸山水</span>
     <progress id="progress" aria-label="载入进度"></progress>
     <button id="retry" hidden>重新载入</button>
   </section>
 
-  <footer class="voyage" aria-label="航线">
-    <div class="guide" id="help">WASD 航行 · 点击画面转头 · Esc 释放鼠标</div>
-    <div class="chart">
-      <div class="track"><input id="route" type="range" min="0" max="1" step="0.001" aria-label="沿画卷航行"></div>
-      <div id="stops" class="stops" aria-label="画段"></div>
+
+  <footer class="voyage" aria-label="行舟操作">
+    <button id="controls" class="action" data-icon="keys">操作指南</button>
+    <div class="course"><button id="prev" aria-label="上一站" data-icon="left"></button>
+      <div class="ruler"><div id="pins"></div><i id="ship" data-icon="boat"></i>
+        <input id="route" type="range" min="0" max="1" step="0.0001" aria-label="沿画卷航行">
+      </div><button id="next" aria-label="下一站" data-icon="right"></button>
     </div>
+    <button aria-label="江山舆图" id="mobile-route" class="action" data-icon="map" aria-haspopup="dialog">舆图</button>
   </footer>
-
-  <div class="touch-controls" aria-label="触屏航行">
-    <div id="joystick" aria-hidden="true"><span>↑</span><i></i></div>
-    <span class="touch-hint">拖动画面转头</span>
-    <button id="mobile-route" aria-expanded="false" aria-controls="stops">航线</button>
+  <div class="touch-controls"><div id="joystick" aria-label="拖动摇杆航行"><b>⌃</b><i></i></div>
+    <button id="center" data-icon="target" aria-label="镜头回正"></button>
   </div>
-
+  <div id="help"></div>
+  <button id="restore" hidden aria-label="恢复界面" data-icon="eye"></button>
+  <dialog id="atlas" aria-labelledby="atlas-title">
+    <div class="dialog-title"><h2 id="atlas-title">江山舆图</h2><button data-close="atlas">×</button></div>
+    <div class="maproll"><i id="needle"></i><input type="range" id="seek" min="0" max="1" step=".0001" aria-label="沿原卷定位"></div>
+    <div class="mapnote"><span>西 · 卷尾</span><span id="location"></span><span>卷首 · 东</span></div>
+    <div id="stops" aria-label="选取停靠点"></div>
+    <div class="dialog-actions"><button id="atlas-original">展阅原卷</button><button id="sail">在此落舟</button></div>
+  </dialog>
+  <dialog id="guide" aria-labelledby="guide-title">
+    <div class="dialog-title"><h2 id="guide-title">行舟指南</h2><button data-close="guide">×</button></div>
+    <div id="bindings"></div>
+    <div class="dialog-actions"><button data-close="guide">返回江面</button></div>
+  </dialog>
   <dialog id="settings" aria-labelledby="settings-title">
     <div class="dialog-title"><h2 id="settings-title">观景设置</h2><button data-close="settings" aria-label="关闭设置">×</button></div>
+    <div class="tabs"><button>画面</button><button>操控</button><button>声音</button></div>
     <div class="settings-layout">
       <fieldset><legend>画面</legend>
         <div class="setting"><label for="fov">视野</label><input id="fov" type="range" min="38" max="80" value="61"><output id="fov-label" for="fov">61°</output></div>
         <div class="setting"><label for="quality">画面质量</label><select id="quality"><option value="0.65">省电</option><option value="0.85">流畅</option><option value="1" selected>标准</option><option value="1.5">高清</option></select><output id="render-size" for="quality"></output></div>
         <label class="check"><input id="reflection" type="checkbox" checked> 水面实时倒影</label>
         <label class="check"><input id="boat" type="checkbox" checked> 显示小舟</label>
-        <label class="check"><input id="solid" type="checkbox"> 素模检查</label>
+        <label class="check"><input id="solid" type="checkbox"> 素模查看</label>
         <label class="check"><input id="repairs" type="checkbox" checked> 显示遮挡补面</label>
         <label class="check"><input id="ink" type="checkbox" checked> 显示题字与印章</label>
       </fieldset>
@@ -62,9 +92,9 @@
       </fieldset>
     </div>
     <div class="dialog-actions">
-      <button id="settings-film" class="mobile-action">观景短片</button>
-      <button id="settings-original" class="mobile-action">查看原卷</button>
-      <button id="reference-view" hidden>原画正视</button>
+      <button id="settings-film">观景短片</button>
+      <button id="settings-original">查看原卷</button>
+      <button id="mobile-shot">保存留影</button><button id="hide-ui">隐藏界面</button><button id="how">操作指南</button><button id="reference-view" hidden>原画正视</button>
       <button id="reset">回到主峰</button>
       <button id="defaults">恢复默认</button>
     </div>
@@ -92,6 +122,6 @@
       </details>
     </section>
   </dialog>
-  <script type="module" src="./main.js?v=16-1214"></script>
+  <script type="module" src="./main.js?v=17"></script>
 </body>
 </html>
